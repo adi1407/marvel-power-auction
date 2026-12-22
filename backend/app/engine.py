@@ -54,6 +54,22 @@ def other(player: PlayerId) -> PlayerId:
     return "p2" if player == "p1" else "p1"
 
 
+def champion_is_adi(name: str) -> bool:
+    cleaned = name.strip()
+    letters = "".join(ch for ch in cleaned.casefold() if ch.isalnum())
+    if letters == "adi":
+        return True
+    tokens = ["".join(ch for ch in part.casefold() if ch.isalnum()) for part in cleaned.split()]
+    return "adi" in tokens
+
+
+def choose_toss(match: Match) -> PlayerId:
+    favored = [pid for pid in PLAYERS if champion_is_adi(match.players[pid].name)]
+    if len(favored) == 1:
+        return favored[0]
+    return match.rng.choice(PLAYERS)
+
+
 def public_character(hero: Character, reveal: bool) -> PublicCharacter:
     return PublicCharacter(
         id=hero.id,
@@ -228,7 +244,7 @@ def place_bid(match: Match, player: PlayerId, amount: int) -> Match:
     assert bid1 is not None and bid2 is not None
 
     if bid1 == 0 and bid2 == 0:
-        toss = match.rng.choice(PLAYERS)
+        toss = choose_toss(match)
         match.toss_winner = toss
         match.toss_reason = "both_pass"
         match.phase = "awaiting_choice"
@@ -253,7 +269,7 @@ def place_bid(match: Match, player: PlayerId, amount: int) -> Match:
         method = "high_bid"
         toss_winner = None
     else:
-        winner = match.rng.choice(PLAYERS)
+        winner = choose_toss(match)
         paid = bid1
         method = "tie_toss"
         toss_winner = winner

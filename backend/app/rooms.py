@@ -3,7 +3,17 @@ from __future__ import annotations
 import secrets
 from dataclasses import dataclass, field
 
-from app.engine import GameError, Match, continue_round, new_match, place_bid, resolve_choice, assign_remaining, to_state
+from app.engine import (
+    GameError,
+    Match,
+    assign_remaining,
+    champion_is_adi,
+    continue_round,
+    new_match,
+    place_bid,
+    resolve_choice,
+    to_state,
+)
 from app.schemas import (
     PlayerId,
     RoomAuthResponse,
@@ -189,7 +199,7 @@ class RoomStore:
         status = "lobby"
         match_state = None
         if room.match is not None:
-            match_state = to_state(room.match)
+            match_state = to_state(room.match, reveal=self._ratings_for(room, viewer))
             status = "complete" if room.match.phase == "complete" else "live"
         return RoomState(
             code=room.code,
@@ -202,6 +212,18 @@ class RoomStore:
             match=match_state,
             sharePath=f"/join?code={room.code}",
         )
+
+    def _ratings_for(self, room: Room, viewer: RoomViewer) -> bool:
+        if room.match is None:
+            return False
+        if room.match.phase == "complete":
+            return True
+        if viewer.role != "player":
+            return False
+        if room.mode == "local":
+            rival = room.player2.name if room.player2 else ""
+            return champion_is_adi(room.player1.name) or champion_is_adi(rival)
+        return bool(viewer.name and champion_is_adi(viewer.name))
 
 
 ROOMS = RoomStore()

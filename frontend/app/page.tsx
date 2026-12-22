@@ -37,7 +37,7 @@ export default function Home() {
 
       <section className="mt-14 grid gap-4 md:grid-cols-3">
         {[
-          ["109", "Rated fighters"],
+          ["164", "Rated fighters"],
           ["5", "Heroes per team"],
           ["$100", "War chest"],
         ].map(([value, label]) => (

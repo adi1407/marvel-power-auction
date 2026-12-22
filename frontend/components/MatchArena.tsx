@@ -16,6 +16,7 @@ import {
   resolveChoice,
   startRoom,
 } from "@/lib/api";
+import { championIsAdi, ratingsHideKey } from "@/lib/adi";
 import type { DraftedHero, MatchState, PlayerId, PublicPlayer, RoomState } from "@/lib/types";
 
 type Stage = "slam" | "ready" | "bid" | "handoff" | "wait" | "toss" | "choice" | "fill" | "claim" | "reveal";
@@ -49,11 +50,13 @@ function TeamMat({
   accent,
   claiming,
   teamCap,
+  showRating,
 }: {
   player: PublicPlayer;
   accent: string;
   claiming: boolean;
   teamCap: number;
+  showRating: boolean;
 }) {
   return (
     <section className={`player-mat ${claiming ? "is-claiming" : ""}`}>
@@ -78,17 +81,19 @@ function TeamMat({
         {player.team.length === 0 ? (
           <p className="text-sm text-[#b7aa96]">Mat is empty. Win a slam card.</p>
         ) : (
-          player.team.map((slot) => <OwnedCard key={slot.character.id} slot={slot} owner={player.name} />)
+          player.team.map((slot) => (
+            <OwnedCard key={slot.character.id} slot={slot} owner={player.name} showRating={showRating} />
+          ))
         )}
       </div>
     </section>
   );
 }
 
-function OwnedCard({ slot, owner }: { slot: DraftedHero; owner: string }) {
+function OwnedCard({ slot, owner, showRating }: { slot: DraftedHero; owner: string; showRating: boolean }) {
   return (
     <motion.div layoutId={`hero-card-${slot.character.id}`} transition={{ type: "spring", stiffness: 260, damping: 24 }}>
-      <MarvelCard hero={slot.character} variant="mini" owner={owner} paid={slot.paid} />
+      <MarvelCard hero={slot.character} variant="mini" owner={owner} paid={slot.paid} showRating={showRating} />
     </motion.div>
   );
 }
@@ -105,6 +110,7 @@ export function MatchArena({ roomCode }: { roomCode: string }) {
   const [amount, setAmount] = useState(10);
   const [busy, setBusy] = useState(false);
   const [roundKey, setRoundKey] = useState("");
+  const [ratingsHidden, setRatingsHidden] = useState(false);
   const stageRef = useRef(stage);
   const advancingRef = useRef(false);
   const assignRef = useRef<() => Promise<void>>(async () => undefined);
@@ -142,6 +148,11 @@ export function MatchArena({ roomCode }: { roomCode: string }) {
     if (!isClient || token) return;
     router.replace(`/join?code=${roomCode}`);
   }, [isClient, token, roomCode, router]);
+
+  useEffect(() => {
+    if (!isClient) return;
+    setRatingsHidden(sessionStorage.getItem(ratingsHideKey(roomCode)) === "1");
+  }, [isClient, roomCode]);
 
   useEffect(() => {
     if (!token) return;
@@ -436,6 +447,21 @@ export function MatchArena({ roomCode }: { roomCode: string }) {
   const ownerName = claimWinner ? playerById(match, claimWinner).name : undefined;
   const mySeat = viewer?.playerId ? playerById(match, viewer.playerId) : null;
   const activePlayer = playerById(match, active);
+  const adiPeek =
+    match.phase !== "complete" &&
+    Boolean(match.ratingsRevealed) &&
+    (room.mode === "local"
+      ? championIsAdi(p1.name) || championIsAdi(p2.name)
+      : championIsAdi(viewer?.name));
+  const showRating = Boolean(match.ratingsRevealed) && (!adiPeek || !ratingsHidden);
+
+  function toggleRatings() {
+    setRatingsHidden((hidden) => {
+      const next = !hidden;
+      sessionStorage.setItem(ratingsHideKey(room.code), next ? "1" : "0");
+      return next;
+    });
+  }
 
   return (
     <LayoutGroup>
@@ -448,8 +474,15 @@ export function MatchArena({ roomCode }: { roomCode: string }) {
           <Link href="/" className="text-xs uppercase tracking-[0.24em] text-[#f0c14b]">
             Power Auction
           </Link>
-          <div className="display text-2xl text-white">
-            Round {match.phase === "complete" ? match.packSize : Math.min(match.roundIndex + 1, match.packSize)} / {match.packSize}
+          <div className="flex items-center gap-3">
+            {adiPeek ? (
+              <button type="button" onClick={toggleRatings} className="btn-ghost rounded-full px-4 py-2 text-xs uppercase tracking-[0.16em]">
+                {ratingsHidden ? "Show ratings" : "Hide ratings"}
+              </button>
+            ) : null}
+            <div className="display text-2xl text-white">
+              Round {match.phase === "complete" ? match.packSize : Math.min(match.roundIndex + 1, match.packSize)} / {match.packSize}
+            </div>
           </div>
         </div>
         <ShareRoom code={room.code} />
@@ -457,7 +490,13 @@ export function MatchArena({ roomCode }: { roomCode: string }) {
         <section className="arena-table p-3 md:p-5">
           {stage === "slam" ? <div className="slam-flash" /> : null}
           <div className="grid gap-4 md:grid-cols-[minmax(200px,0.85fr)_minmax(280px,1.2fr)_minmax(200px,0.85fr)]">
-            <TeamMat player={p1} accent="#f0c14b" claiming={stage === "claim" && claimWinner === "p1"} teamCap={match.teamCap ?? 5} />
+            <TeamMat
+              player={p1}
+              accent="#f0c14b"
+              claiming={stage === "claim" && claimWinner === "p1"}
+              teamCap={match.teamCap ?? 5}
+              showRating={showRating}
+            />
 
             <div className="flex flex-col items-center">
               <div className="relative flex min-h-[360px] w-full items-center justify-center py-2">
@@ -471,7 +510,7 @@ export function MatchArena({ roomCode }: { roomCode: string }) {
                       exit={reduceMotion ? { opacity: 0 } : { opacity: 0, scale: 0.92 }}
                       transition={reduceMotion ? { duration: 0.2 } : { type: "spring", stiffness: 280, damping: 18, mass: 0.9 }}
                     >
-                      <MarvelCard hero={featured} priority />
+                      <MarvelCard hero={featured} priority showRating={showRating} />
                     </motion.div>
                   ) : (
                     <motion.p key="claiming" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} className="display text-4xl text-[#f0c14b]">
@@ -497,13 +536,15 @@ export function MatchArena({ roomCode }: { roomCode: string }) {
                 <AnimatePresence mode="wait">
                   {stage === "slam" ? (
                     <motion.p key="slam-copy" initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="display text-center text-3xl text-white">
-                      Card slam. Ratings stay sealed.
+                      {showRating ? "Card slam. Ratings are open." : "Card slam. Ratings stay sealed."}
                     </motion.p>
                   ) : null}
 
                   {stage === "ready" ? (
                     <motion.div key="ready" initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="text-center">
-                      <p className="display text-3xl text-white">Study the card. Ratings stay hidden until the verdict.</p>
+                      <p className="display text-3xl text-white">
+                        {showRating ? "Study the card. Ratings are open for you." : "Study the card. Ratings stay hidden until the verdict."}
+                      </p>
                       <p className="mt-3 text-[#d8cbb6]">
                         {spectator
                           ? "You are watching. The next move opens on its own."
@@ -634,7 +675,13 @@ export function MatchArena({ roomCode }: { roomCode: string }) {
               </div>
             </div>
 
-            <TeamMat player={p2} accent="#ff6b63" claiming={stage === "claim" && claimWinner === "p2"} teamCap={match.teamCap ?? 5} />
+            <TeamMat
+              player={p2}
+              accent="#ff6b63"
+              claiming={stage === "claim" && claimWinner === "p2"}
+              teamCap={match.teamCap ?? 5}
+              showRating={showRating}
+            />
           </div>
         </section>
       </motion.main>

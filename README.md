@@ -8,7 +8,7 @@ Unofficial fan project. Not affiliated with Marvel.
 
 - Frontend: Next.js
 - Backend: FastAPI
-- Roster: 109 mixed MCU and comics characters with curated power ratings
+- Roster: 164 mixed MCU and comics characters with curated power ratings
 
 ## Run locally
 

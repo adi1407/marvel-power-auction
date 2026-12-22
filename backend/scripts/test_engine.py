@@ -1,4 +1,14 @@
-from app.engine import assign_remaining, continue_round, new_match, place_bid, revealed_players, resolve_choice, to_state
+from app.engine import (
+    assign_remaining,
+    champion_is_adi,
+    choose_toss,
+    continue_round,
+    new_match,
+    place_bid,
+    revealed_players,
+    resolve_choice,
+    to_state,
+)
 from app.pack import draw_balanced_pack
 from app.rooms import ROOMS
 from app.roster import load_roster
@@ -26,7 +36,7 @@ def finish_match(match) -> None:
 def main() -> None:
     roster = load_roster()
     ids = {hero.id for hero in roster}
-    assert len(roster) >= 50
+    assert len(roster) >= 159
     assert ids.isdisjoint(BANNED)
     assert REQUIRED <= ids
     assert all(hero.imageUrl for hero in roster)
@@ -37,6 +47,45 @@ def main() -> None:
     assert hidden.currentHero is not None
     assert hidden.currentHero.power is None
     assert hidden.currentHero.tier is None
+
+    assert champion_is_adi("Adi")
+    assert champion_is_adi("ADI")
+    assert champion_is_adi("adi")
+    assert champion_is_adi("aDi")
+    assert champion_is_adi(" Adi ")
+    assert champion_is_adi("A.D.I.")
+    assert champion_is_adi("Adi Kumar")
+    assert not champion_is_adi("Aditya")
+    assert not champion_is_adi("Nadia")
+    assert not champion_is_adi("Tony")
+
+    for label in ("Adi", "ADI", "adi", "aDi"):
+        pass_match = new_match(f"ADI-PASS-{label}", label, "Steve")
+        place_bid(pass_match, "p1", 0)
+        place_bid(pass_match, "p2", 0)
+        assert pass_match.phase == "awaiting_choice"
+        assert pass_match.toss_winner == "p1"
+        assert pass_match.toss_reason == "both_pass"
+
+        rival_first = new_match(f"ADI-PASS-P2-{label}", "Steve", label)
+        place_bid(rival_first, "p1", 0)
+        place_bid(rival_first, "p2", 0)
+        assert rival_first.toss_winner == "p2"
+
+        tie_match = new_match(f"ADI-TIE-{label}", "Steve", label)
+        place_bid(tie_match, "p1", 7)
+        place_bid(tie_match, "p2", 7)
+        assert tie_match.last_round is not None
+        assert tie_match.last_round.method == "tie_toss"
+        assert tie_match.last_round.winner == "p2"
+        assert tie_match.players["p2"].team[-1].character.id == tie_match.pack[0].id
+
+    fair = new_match("FAIR-TOSS", "Tony", "Steve")
+    fair.rng.choice = lambda _players: "p2"  # type: ignore[method-assign]
+    assert choose_toss(fair) == "p2"
+    adi_present = new_match("ADI-OVERRIDE", "Tony", "aDi")
+    adi_present.rng.choice = lambda _players: "p1"  # type: ignore[method-assign]
+    assert choose_toss(adi_present) == "p2"
 
     match = new_match("TEST02", "Tony", "Steve")
     place_bid(match, "p1", 0)
@@ -85,6 +134,28 @@ def main() -> None:
     assert started.match is not None
     assert started.match.currentHero is not None
     assert started.match.currentHero.power is None
+
+    adi_local = ROOMS.create("local", "ADI", "Steve")
+    adi_local_started = ROOMS.start(adi_local.room.code, adi_local.token)
+    assert adi_local_started.match is not None
+    assert adi_local_started.match.currentHero is not None
+    assert adi_local_started.match.currentHero.power is not None
+    assert adi_local_started.match.ratingsRevealed is True
+
+    adi_host = ROOMS.create("online", "aDi", None)
+    adi_code = adi_host.room.code
+    rival = ROOMS.join(adi_code, "Steve", "player")
+    watcher = ROOMS.join(adi_code, "Watcher", "spectator")
+    adi_started = ROOMS.start(adi_code, adi_host.token)
+    rival_view = ROOMS.view(ROOMS.get(adi_code), rival.token)
+    watcher_view = ROOMS.view(ROOMS.get(adi_code), watcher.token)
+    assert adi_started.match is not None
+    assert adi_started.match.currentHero is not None
+    assert adi_started.match.currentHero.power is not None
+    assert rival_view.match is not None and rival_view.match.currentHero is not None
+    assert rival_view.match.currentHero.power is None
+    assert watcher_view.match is not None and watcher_view.match.currentHero is not None
+    assert watcher_view.match.currentHero.power is None
 
     print("roster", len(roster))
     print("room", code)
