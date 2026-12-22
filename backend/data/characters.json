@@ -118,5 +118,125 @@
     ],
     "blurb": "Air superiority and a soldier's heart, not cosmic firepower.",
     "imageUrl": "https://upload.wikimedia.org/wikipedia/en/9/9e/Falcon_%28Samuel_Thomas_%22Sam%22_Wilson%29.png"
+  },
+  {
+    "id": "rescue",
+    "name": "Rescue",
+    "alias": "Pepper Potts",
+    "continuity": "MCU",
+    "power": 29,
+    "tier": "street",
+    "abilities": [
+      "Powered armor",
+      "Repulsors",
+      "Flight"
+    ],
+    "blurb": "Stark tech in the hands of someone who already ran an empire.",
+    "imageUrl": "https://upload.wikimedia.org/wikipedia/en/2/25/Virginia_%27Pepper%27_Potts.png"
+  },
+  {
+    "id": "wong",
+    "name": "Wong",
+    "alias": "Sorcerer Supreme's ally",
+    "continuity": "MCU",
+    "power": 30,
+    "tier": "street",
+    "abilities": [
+      "Mystic arts",
+      "Portals",
+      "Relic lore"
+    ],
+    "blurb": "Disciplined magic, still a step below the Sanctum's master.",
+    "imageUrl": "https://upload.wikimedia.org/wikipedia/en/d/d7/Benedict_Wong_as_Wong.jpg"
+  },
+  {
+    "id": "bucky",
+    "name": "Bucky Barnes",
+    "alias": "Winter Soldier",
+    "continuity": "MCU",
+    "power": 32,
+    "tier": "street",
+    "abilities": [
+      "Super-soldier arm",
+      "Marksmanship",
+      "Infiltration"
+    ],
+    "blurb": "A living weapon rebuilt for assassination and endurance.",
+    "imageUrl": "https://upload.wikimedia.org/wikipedia/en/8/8d/BuckyBarnes.jpeg"
+  },
+  {
+    "id": "jessica-jones",
+    "name": "Jessica Jones",
+    "alias": "Alias Investigations",
+    "continuity": "MCU",
+    "power": 33,
+    "tier": "street",
+    "abilities": [
+      "Super strength",
+      "Durability",
+      "Leap"
+    ],
+    "blurb": "Street-level power with a detective's stubborn streak.",
+    "imageUrl": "https://upload.wikimedia.org/wikipedia/en/6/6e/Jessica_Jones_by_Mike_Mayhew.jpg"
+  },
+  {
+    "id": "war-machine",
+    "name": "War Machine",
+    "alias": "James Rhodes",
+    "continuity": "MCU",
+    "power": 34,
+    "tier": "street",
+    "abilities": [
+      "Heavy armor",
+      "Munitions",
+      "Flight"
+    ],
+    "blurb": "Iron Man's arsenal without the genius improvisation.",
+    "imageUrl": "https://upload.wikimedia.org/wikipedia/en/e/e6/War_Machine_%28James_Rhodes%29.png"
+  },
+  {
+    "id": "daredevil",
+    "name": "Daredevil",
+    "alias": "Matt Murdock",
+    "continuity": "Comics",
+    "power": 36,
+    "tier": "hero",
+    "abilities": [
+      "Radar sense",
+      "Acrobatics",
+      "Peak combat"
+    ],
+    "blurb": "The man without fear turns a city block into a courtroom.",
+    "imageUrl": "https://upload.wikimedia.org/wikipedia/en/1/14/Daredevil_65.jpg"
+  },
+  {
+    "id": "rocket",
+    "name": "Rocket",
+    "alias": "Rocket Raccoon",
+    "continuity": "MCU",
+    "power": 37,
+    "tier": "hero",
+    "abilities": [
+      "Weapons genius",
+      "Tactics",
+      "Explosives"
+    ],
+    "blurb": "Small frame, huge guns, and a brain built for war.",
+    "imageUrl": "https://upload.wikimedia.org/wikipedia/en/1/1b/Rocketraccoon.png"
+  },
+  {
+    "id": "star-lord",
+    "name": "Star-Lord",
+    "alias": "Peter Quill",
+    "continuity": "MCU",
+    "power": 38,
+    "tier": "hero",
+    "abilities": [
+      "Element Guns",
+      "Pilot skill",
+      "Celestial spark"
+    ],
+    "blurb": "A rogue with cosmic blood and a very human ceiling.",
+    "imageUrl": "https://upload.wikimedia.org/wikipedia/en/1/15/ST1.PNG"
   }
 ]
