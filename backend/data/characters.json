@@ -1318,5 +1318,125 @@
     ],
     "blurb": "A stepping disc, a soulsword, and no patience.",
     "imageUrl": "https://upload.wikimedia.org/wikipedia/en/0/0c/Magik_%282025%29_issue_8_variant_cover.jpg"
+  },
+  {
+    "id": "juggernaut",
+    "name": "Juggernaut",
+    "alias": "Cain Marko",
+    "continuity": "Comics",
+    "power": 68,
+    "tier": "elite",
+    "abilities": [
+      "Unstoppable momentum",
+      "Cyitorak power",
+      "Durability"
+    ],
+    "blurb": "Once he starts, the wall is a suggestion.",
+    "imageUrl": "https://upload.wikimedia.org/wikipedia/en/4/44/Juggernaut2.PNG"
+  },
+  {
+    "id": "human-torch",
+    "name": "Human Torch",
+    "alias": "Johnny Storm",
+    "continuity": "Comics",
+    "power": 64,
+    "tier": "elite",
+    "abilities": [
+      "Flame form",
+      "Flight",
+      "Nova burst"
+    ],
+    "blurb": "Flame on, and the sky belongs to him.",
+    "imageUrl": "https://upload.wikimedia.org/wikipedia/en/c/c7/Human_Torch_%28Johnny_Storm%29.png"
+  },
+  {
+    "id": "invisible-woman",
+    "name": "Invisible Woman",
+    "alias": "Sue Storm",
+    "continuity": "Comics",
+    "power": 63,
+    "tier": "elite",
+    "abilities": [
+      "Invisibility",
+      "Force fields",
+      "Light bend"
+    ],
+    "blurb": "The quietest member of the Fantastic Four, and often the strongest.",
+    "imageUrl": "https://upload.wikimedia.org/wikipedia/en/e/e4/Invisible_Woman.png"
+  },
+  {
+    "id": "nova",
+    "name": "Nova",
+    "alias": "Richard Rider",
+    "continuity": "Comics",
+    "power": 62,
+    "tier": "elite",
+    "abilities": [
+      "Nova Force",
+      "Flight",
+      "Worldmind"
+    ],
+    "blurb": "A human wearing the power of a corps.",
+    "imageUrl": "https://upload.wikimedia.org/wikipedia/en/2/26/Nova1adigranov.jpg"
+  },
+  {
+    "id": "emma-frost",
+    "name": "Emma Frost",
+    "alias": "White Queen",
+    "continuity": "Comics",
+    "power": 66,
+    "tier": "elite",
+    "abilities": [
+      "Telepathy",
+      "Diamond form",
+      "Psychic knives"
+    ],
+    "blurb": "A mind like a scalpel, a body like diamond.",
+    "imageUrl": "https://upload.wikimedia.org/wikipedia/en/0/02/Emma_Frost_%28Modern%29.webp"
+  },
+  {
+    "id": "thing",
+    "name": "Thing",
+    "alias": "Ben Grimm",
+    "continuity": "Comics",
+    "power": 60,
+    "tier": "hero",
+    "abilities": [
+      "Rock hide",
+      "Super strength",
+      "Endurance"
+    ],
+    "blurb": "Clobberin' time is not a metaphor.",
+    "imageUrl": "https://upload.wikimedia.org/wikipedia/en/9/95/Thing_%28Marvel_Comics%29.png"
+  },
+  {
+    "id": "mister-fantastic",
+    "name": "Mister Fantastic",
+    "alias": "Reed Richards",
+    "continuity": "Comics",
+    "power": 56,
+    "tier": "hero",
+    "abilities": [
+      "Elasticity",
+      "Genius intellect",
+      "Invention"
+    ],
+    "blurb": "The smartest man in the room, stretched across it.",
+    "imageUrl": "https://upload.wikimedia.org/wikipedia/en/d/d3/Mister_Fantastic.png"
+  },
+  {
+    "id": "carnage",
+    "name": "Carnage",
+    "alias": "Cletus Kasady",
+    "continuity": "Comics",
+    "power": 60,
+    "tier": "hero",
+    "abilities": [
+      "Symbiote blades",
+      "Shapeshift",
+      "Regeneration"
+    ],
+    "blurb": "A red tide with a smile.",
+    "imageUrl": "https://upload.wikimedia.org/wikipedia/en/8/87/Carnage_%28Marvel_Comics_character%29.png"
   }
 ]
