@@ -358,5 +358,125 @@
     ],
     "blurb": "Technique amplified by ancient rings that hit like artillery.",
     "imageUrl": "https://upload.wikimedia.org/wikipedia/en/6/62/Shang-Chi_Vol_1_%2C1.jpg"
+  },
+  {
+    "id": "nightcrawler",
+    "name": "Nightcrawler",
+    "alias": "Kurt Wagner",
+    "continuity": "Comics",
+    "power": 44,
+    "tier": "hero",
+    "abilities": [
+      "Teleportation",
+      "Agility",
+      "Swordplay"
+    ],
+    "blurb": "A bamf of smoke and steel who wins by never standing still.",
+    "imageUrl": "https://upload.wikimedia.org/wikipedia/en/f/f7/Nightcrawler_%28character%29.png"
+  },
+  {
+    "id": "gamora",
+    "name": "Gamora",
+    "alias": "Deadliest Woman in the Galaxy",
+    "continuity": "MCU",
+    "power": 45,
+    "tier": "hero",
+    "abilities": [
+      "Assassin mastery",
+      "Enhanced physiology",
+      "Blade combat"
+    ],
+    "blurb": "Thanos trained a killer who can carve through armies.",
+    "imageUrl": "https://upload.wikimedia.org/wikipedia/en/0/08/Gamora-cover.jpg"
+  },
+  {
+    "id": "black-panther",
+    "name": "Black Panther",
+    "alias": "T'Challa",
+    "continuity": "MCU",
+    "power": 46,
+    "tier": "hero",
+    "abilities": [
+      "Vibranium suit",
+      "Enhanced senses",
+      "King's tactics"
+    ],
+    "blurb": "A king in a near-perfect suit, lethal without being cosmic.",
+    "imageUrl": "https://upload.wikimedia.org/wikipedia/en/f/f7/Black_Panther_%28T%27Challa%29.png"
+  },
+  {
+    "id": "valkyrie",
+    "name": "Valkyrie",
+    "alias": "Brunnhilde",
+    "continuity": "MCU",
+    "power": 47,
+    "tier": "hero",
+    "abilities": [
+      "Asgardian strength",
+      "Flight mount",
+      "Blade combat"
+    ],
+    "blurb": "An Asgardian warrior with centuries of battlefield craft.",
+    "imageUrl": "https://upload.wikimedia.org/wikipedia/en/e/e2/Valkyrie_by_Mike_Deodato.png"
+  },
+  {
+    "id": "captain-america",
+    "name": "Captain America",
+    "alias": "Steve Rogers",
+    "continuity": "MCU",
+    "power": 48,
+    "tier": "hero",
+    "abilities": [
+      "Super-soldier serum",
+      "Vibranium shield",
+      "Leadership"
+    ],
+    "blurb": "Peak human science plus a shield that never stays down.",
+    "imageUrl": "https://upload.wikimedia.org/wikipedia/commons/2/27/Chris_Evans_as_Steve_Rogers_aka_Captain_America_(34407349161).jpg"
+  },
+  {
+    "id": "blade",
+    "name": "Blade",
+    "alias": "The Daywalker",
+    "continuity": "Comics",
+    "power": 49,
+    "tier": "hero",
+    "abilities": [
+      "Vampire physiology",
+      "Swordsmanship",
+      "Hunting"
+    ],
+    "blurb": "Half-vampire strength aimed at the dark with surgical hate.",
+    "imageUrl": "https://upload.wikimedia.org/wikipedia/en/3/37/Blade_%28Marvel_Comics%29.png"
+  },
+  {
+    "id": "groot",
+    "name": "Groot",
+    "alias": "Flora colossus",
+    "continuity": "MCU",
+    "power": 50,
+    "tier": "hero",
+    "abilities": [
+      "Regrowth",
+      "Limb extension",
+      "Durability"
+    ],
+    "blurb": "A walking forest who can rebuild from a splinter.",
+    "imageUrl": "https://upload.wikimedia.org/wikipedia/en/3/3b/Groot.png"
+  },
+  {
+    "id": "cyclops",
+    "name": "Cyclops",
+    "alias": "Scott Summers",
+    "continuity": "Comics",
+    "power": 50,
+    "tier": "hero",
+    "abilities": [
+      "Optic blasts",
+      "Tactics",
+      "Spatial awareness"
+    ],
+    "blurb": "A field commander whose eyes hit like a controlled cannon.",
+    "imageUrl": "https://upload.wikimedia.org/wikipedia/en/e/e9/Cyclops_%28Scott_Summers_circa_2019%29.png"
   }
 ]
