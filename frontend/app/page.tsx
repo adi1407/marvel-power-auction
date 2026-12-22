@@ -5,7 +5,7 @@ const RULES = [
   "Heroes appear one at a time. Both players lock a secret bid, or pass.",
   "Highest bid takes the hero and pays. Equal bids go to a coin toss.",
   "If both pass, the toss winner may take the hero for free or assign them to the rival.",
-  "A team holds five heroes. Once one roster is full, every remaining card goes to the rival.",
+  "A team holds five heroes. Once one roster is full, every remaining card flies to the rival one by one.",
   "The higher average power wins. A weak pickup can sink a roster.",
   "Card ratings stay sealed until the verdict. Study the hero, then bid.",
   "Play on one device, or share a room code. Two champions draft, and three spectators can watch.",

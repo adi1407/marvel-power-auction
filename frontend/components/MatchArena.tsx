@@ -3,7 +3,7 @@
 import { AnimatePresence, LayoutGroup, motion, useReducedMotion } from "framer-motion";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { CoinFlip } from "@/components/CoinFlip";
 import { MarvelCard } from "@/components/MarvelCard";
 import { ShareRoom } from "@/components/ShareRoom";
@@ -105,6 +105,10 @@ export function MatchArena({ roomCode }: { roomCode: string }) {
   const [amount, setAmount] = useState(10);
   const [busy, setBusy] = useState(false);
   const [roundKey, setRoundKey] = useState("");
+  const stageRef = useRef(stage);
+  const advancingRef = useRef(false);
+  const assignRef = useRef<() => Promise<void>>(async () => undefined);
+  const nextRef = useRef<() => Promise<void>>(async () => undefined);
 
   const match = room?.match ?? null;
   const featured =
@@ -114,6 +118,9 @@ export function MatchArena({ roomCode }: { roomCode: string }) {
   const claimWinner = match?.lastRound?.winner ?? match?.lastRound?.assignedTo ?? null;
   const viewer = room?.viewer;
   const spectator = viewer?.role === "spectator" || !viewer?.role;
+  const matchRef = useRef(match);
+  const roomRef = useRef(room);
+  const viewerIdRef = useRef(viewer?.playerId);
   const localHost = room?.mode === "local" && viewer?.isHost;
   const matchKey = match
     ? `${match.phase}:${match.currentHero?.id ?? ""}:${match.lastRound?.hero.id ?? ""}:${match.roundIndex}`
@@ -145,7 +152,7 @@ export function MatchArena({ roomCode }: { roomCode: string }) {
         const next = await getRoom(roomCode, token);
         if (cancelled) return;
         setRoom(next);
-        if (next.status === "complete") {
+        if (next.status === "complete" && stageRef.current !== "claim" && stageRef.current !== "reveal" && stageRef.current !== "toss") {
           router.replace(`/room/${roomCode}/result`);
         }
       } catch (err) {
@@ -177,6 +184,37 @@ export function MatchArena({ roomCode }: { roomCode: string }) {
     return () => window.clearTimeout(timer);
   }, [stage, reduceMotion]);
 
+  useEffect(() => {
+    if (stage !== "ready" || spectator) return;
+    const timer = window.setTimeout(() => {
+      const current = matchRef.current;
+      if (!current) return;
+      if (current.phase === "awaiting_choice") {
+        setStage("toss");
+        return;
+      }
+      if (current.phase === "roster_fill") {
+        setStage("fill");
+        return;
+      }
+      const liveMatch = matchRef.current;
+      const liveRoom = roomRef.current;
+      if (!liveMatch || liveMatch.phase !== "bidding" || !liveRoom) return;
+      if (liveRoom.mode === "online") {
+        const seat = viewerIdRef.current;
+        const mine = seat ? playerById(liveMatch, seat) : null;
+        setActive(seat ?? "p1");
+        setAmount(Math.min(10, mine?.cash ?? 10));
+        setStage(mine?.locked ? "wait" : "bid");
+        return;
+      }
+      setActive("p1");
+      setAmount(Math.min(10, playerById(liveMatch, "p1").cash));
+      setStage("bid");
+    }, reduceMotion ? 180 : 650);
+    return () => window.clearTimeout(timer);
+  }, [stage, match?.phase, match?.roundIndex, room?.mode, spectator, viewer?.playerId, reduceMotion]);
+
   const revealText = useMemo(() => {
     if (!match?.lastRound) return "";
     const round = match.lastRound;
@@ -193,29 +231,6 @@ export function MatchArena({ roomCode }: { roomCode: string }) {
     if (round.method === "roster_full") return `A roster is already full. ${round.hero.name} goes to ${winner}.`;
     return `${p1.name} bid $${round.bids.p1}. ${p2.name} bid $${round.bids.p2}. ${winner} wins for $${round.paid}.`;
   }, [match]);
-
-  function openAction() {
-    if (!match || !room) return;
-    if (spectator) return;
-    if (match.phase === "awaiting_choice") {
-      setStage("toss");
-      return;
-    }
-    if (match.phase === "roster_fill") {
-      setStage("fill");
-      return;
-    }
-    if (room.mode === "online") {
-      const mine = viewer?.playerId ? playerById(match, viewer.playerId) : null;
-      setActive(viewer?.playerId ?? "p1");
-      setAmount(Math.min(10, mine?.cash ?? 10));
-      setStage(mine?.locked ? "wait" : "bid");
-      return;
-    }
-    setActive("p1");
-    setAmount(Math.min(10, playerById(match, "p1").cash));
-    setStage("bid");
-  }
 
   async function lockBid(bidAmount: number) {
     if (!match || !token) return;
@@ -250,21 +265,38 @@ export function MatchArena({ roomCode }: { roomCode: string }) {
     }
   }
 
+  async function refreshRoom() {
+    if (!token) return null;
+    const next = await getRoom(roomCode, token);
+    setRoom(next);
+    return next;
+  }
+
   async function assignCard() {
-    if (!token) return;
+    if (!token || advancingRef.current) return;
+    advancingRef.current = true;
     setBusy(true);
     setError("");
     try {
       setRoom(await fillRemaining(roomCode, token));
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Assignment failed");
+      try {
+        const next = await refreshRoom();
+        if (next?.match?.phase === "roster_fill") {
+          setError(err instanceof Error ? err.message : "Assignment failed");
+        }
+      } catch {
+        setError(err instanceof Error ? err.message : "Assignment failed");
+      }
     } finally {
+      advancingRef.current = false;
       setBusy(false);
     }
   }
 
   async function nextHero() {
-    if (!token) return;
+    if (!token || advancingRef.current) return;
+    advancingRef.current = true;
     setBusy(true);
     setError("");
     try {
@@ -274,11 +306,46 @@ export function MatchArena({ roomCode }: { roomCode: string }) {
         router.replace(`/room/${roomCode}/result`);
       }
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not open the next card");
+      try {
+        const next = await refreshRoom();
+        if (next?.status === "complete") {
+          router.replace(`/room/${roomCode}/result`);
+        } else if (next?.match?.phase === "reveal") {
+          setError(err instanceof Error ? err.message : "Could not open the next card");
+        }
+      } catch {
+        setError(err instanceof Error ? err.message : "Could not open the next card");
+      }
     } finally {
+      advancingRef.current = false;
       setBusy(false);
     }
   }
+
+  useEffect(() => {
+    stageRef.current = stage;
+    matchRef.current = match;
+    roomRef.current = room;
+    viewerIdRef.current = viewer?.playerId;
+    assignRef.current = assignCard;
+    nextRef.current = nextHero;
+  });
+
+  useEffect(() => {
+    if (stage !== "fill" || spectator) return;
+    const timer = window.setTimeout(() => {
+      void assignRef.current();
+    }, reduceMotion ? 500 : 1500);
+    return () => window.clearTimeout(timer);
+  }, [stage, featured?.id, spectator, reduceMotion]);
+
+  useEffect(() => {
+    if (stage !== "reveal" || spectator) return;
+    const timer = window.setTimeout(() => {
+      void nextRef.current();
+    }, reduceMotion ? 700 : 2200);
+    return () => window.clearTimeout(timer);
+  }, [stage, match?.roundIndex, match?.lastRound?.hero.id, spectator, reduceMotion]);
 
   async function beginDraft() {
     if (!token) return;
@@ -437,13 +504,15 @@ export function MatchArena({ roomCode }: { roomCode: string }) {
                   {stage === "ready" ? (
                     <motion.div key="ready" initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="text-center">
                       <p className="display text-3xl text-white">Study the card. Ratings stay hidden until the verdict.</p>
-                      {spectator ? (
-                        <p className="mt-3 text-[#d8cbb6]">You are watching. The champions open the next move.</p>
-                      ) : (
-                        <button onClick={openAction} className="btn-primary mt-5 rounded-full px-6 py-3 uppercase tracking-[0.16em]">
-                          {match.phase === "roster_fill" ? "Review assignment" : match.phase === "awaiting_choice" ? "Show the initials" : "Open bidding"}
-                        </button>
-                      )}
+                      <p className="mt-3 text-[#d8cbb6]">
+                        {spectator
+                          ? "You are watching. The next move opens on its own."
+                          : match.phase === "roster_fill"
+                            ? "One roster is full. This card goes to the other champion."
+                            : match.phase === "awaiting_choice"
+                              ? "Both champions passed. The initials come up next."
+                              : "Bidding opens on its own."}
+                      </p>
                     </motion.div>
                   ) : null}
 
@@ -496,7 +565,15 @@ export function MatchArena({ roomCode }: { roomCode: string }) {
 
                   {stage === "toss" && tossWinnerId ? (
                     <motion.div key={`toss-${featured.id}-${tossWinnerId}`} initial={{ opacity: 0 }} animate={{ opacity: 1 }}>
-                      <CoinFlip p1Name={p1.name} p2Name={p2.name} winner={tossWinnerId} reduceMotion={reduceMotion}>
+                      <CoinFlip
+                        p1Name={p1.name}
+                        p2Name={p2.name}
+                        winner={tossWinnerId}
+                        reduceMotion={reduceMotion}
+                        onSettled={() => {
+                          if (match.phase === "reveal") setStage("claim");
+                        }}
+                      >
                         {(settled) =>
                           !settled ? null : match.phase === "awaiting_choice" ? (
                             <div className="mt-4">
@@ -517,16 +594,7 @@ export function MatchArena({ roomCode }: { roomCode: string }) {
                               )}
                             </div>
                           ) : (
-                            <div className="mt-4">
-                              <p className="text-[#d8cbb6]">{revealText}</p>
-                              {spectator ? (
-                                <p className="mt-4 text-[#d8cbb6]">Waiting for a champion to open the next card.</p>
-                              ) : (
-                                <button disabled={busy} onClick={nextHero} className="btn-primary mt-5 rounded-full px-6 py-3 uppercase tracking-[0.16em]">
-                                  Next hero
-                                </button>
-                              )}
-                            </div>
+                            <p className="mt-4 text-[#d8cbb6]">{revealText}</p>
                           )
                         }
                       </CoinFlip>
@@ -536,14 +604,9 @@ export function MatchArena({ roomCode }: { roomCode: string }) {
                   {stage === "fill" ? (
                     <motion.div key="fill" initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="text-center">
                       <p className="display text-3xl text-white">One roster is full.</p>
-                      <p className="mt-2 text-[#d8cbb6]">Assign {featured.name} to the champion who still has room.</p>
-                      {spectator ? (
-                        <p className="mt-4 text-[#d8cbb6]">Waiting for a champion to assign the card.</p>
-                      ) : (
-                        <button disabled={busy} onClick={assignCard} className="btn-primary mt-5 rounded-full px-6 py-3 uppercase tracking-[0.16em]">
-                          Assign card
-                        </button>
-                      )}
+                      <p className="mt-2 text-[#d8cbb6]">
+                        {featured.name} flies to {playerById(match, p1.team.length >= (match.teamCap ?? 5) ? "p2" : "p1").name}.
+                      </p>
                     </motion.div>
                   ) : null}
 
@@ -558,13 +621,9 @@ export function MatchArena({ roomCode }: { roomCode: string }) {
                     <motion.div key="reveal" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }}>
                       <p className="text-xs uppercase tracking-[0.24em] text-[#b7aa96]">Round result</p>
                       <p className="display mt-2 text-3xl text-white md:text-4xl">{revealText}</p>
-                      {spectator ? (
-                        <p className="mt-4 text-[#d8cbb6]">Waiting for a champion to open the next card.</p>
-                      ) : (
-                        <button disabled={busy} onClick={nextHero} className="btn-primary mt-5 rounded-full px-6 py-3 uppercase tracking-[0.16em]">
-                          Next hero
-                        </button>
-                      )}
+                      <p className="mt-4 text-[#d8cbb6]">
+                        {match.roundIndex + 1 >= match.packSize ? "The verdict is next." : "The next hero comes up on its own."}
+                      </p>
                     </motion.div>
                   ) : null}
                 </AnimatePresence>

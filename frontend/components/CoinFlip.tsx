@@ -1,7 +1,7 @@
 "use client";
 
 import { motion } from "framer-motion";
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { tossFace } from "@/lib/initials";
 import type { PlayerId } from "@/lib/types";
 
@@ -10,12 +10,14 @@ export function CoinFlip({
   p2Name,
   winner,
   reduceMotion,
+  onSettled,
   children,
 }: {
   p1Name: string;
   p2Name: string;
   winner: PlayerId;
   reduceMotion: boolean | null;
+  onSettled?: () => void;
   children: (settled: boolean) => ReactNode;
 }) {
   const p1Face = tossFace(p1Name, p2Name);
@@ -23,11 +25,22 @@ export function CoinFlip({
   const landOnBack = winner === "p2";
   const [phase, setPhase] = useState<"ready" | "flipping" | "settled">("ready");
   const visualPhase = reduceMotion ? "settled" : phase;
+  const settledRef = useRef(onSettled);
 
   useEffect(() => {
-    if (reduceMotion) return;
+    settledRef.current = onSettled;
+  }, [onSettled]);
+
+  useEffect(() => {
+    if (reduceMotion) {
+      const done = window.setTimeout(() => settledRef.current?.(), 400);
+      return () => window.clearTimeout(done);
+    }
     const start = window.setTimeout(() => setPhase("flipping"), 1100);
-    const done = window.setTimeout(() => setPhase("settled"), 3400);
+    const done = window.setTimeout(() => {
+      setPhase("settled");
+      settledRef.current?.();
+    }, 3400);
     return () => {
       window.clearTimeout(start);
       window.clearTimeout(done);
