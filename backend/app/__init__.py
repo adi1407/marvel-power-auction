@@ -1,0 +1,1 @@
+"""Marvel Power Auction API."""
