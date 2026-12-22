@@ -75,20 +75,45 @@ body::before {
   color: var(--cream);
 }
 
-.coin {
-  width: 132px;
-  height: 132px;
-  border-radius: 999px;
-  background:
-    radial-gradient(circle at 30% 28%, #ffe9a3, #d4a017 42%, #8a5a00 78%);
-  color: #3b2500;
+.coin-scene {
+  width: 148px;
+  height: 148px;
+  perspective: 900px;
+}
+
+.coin-flip {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  transform-style: preserve-3d;
+}
+
+.coin-face {
+  position: absolute;
+  inset: 0;
   display: grid;
   place-items: center;
+  border-radius: 999px;
+  backface-visibility: hidden;
   font-family: var(--font-bebas), sans-serif;
-  font-size: 42px;
+  font-size: 54px;
+  letter-spacing: 0.04em;
   box-shadow:
     inset 0 0 0 8px rgba(255, 236, 170, 0.35),
     0 16px 40px rgba(0, 0, 0, 0.45);
+}
+
+.coin-front {
+  background:
+    radial-gradient(circle at 30% 28%, #ffe9a3, #d4a017 42%, #8a5a00 78%);
+  color: #3b2500;
+}
+
+.coin-back {
+  background:
+    radial-gradient(circle at 30% 28%, #ffd0cb, #c4453c 46%, #6d1410 80%);
+  color: #fff4ef;
+  transform: rotateY(180deg);
 }
 
 .arena-table {

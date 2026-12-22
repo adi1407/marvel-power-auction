@@ -4,6 +4,7 @@ import { AnimatePresence, LayoutGroup, motion, useReducedMotion } from "framer-m
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import { CoinFlip } from "@/components/CoinFlip";
 import { MarvelCard } from "@/components/MarvelCard";
 import { ShareRoom } from "@/components/ShareRoom";
 import {
@@ -17,7 +18,7 @@ import {
 } from "@/lib/api";
 import type { DraftedHero, MatchState, PlayerId, PublicPlayer, RoomState } from "@/lib/types";
 
-type Stage = "slam" | "ready" | "bid" | "handoff" | "wait" | "choice" | "fill" | "claim" | "reveal";
+type Stage = "slam" | "ready" | "bid" | "handoff" | "wait" | "toss" | "choice" | "fill" | "claim" | "reveal";
 
 function playerById(match: MatchState, id: PlayerId) {
   return match.players.find((player) => player.id === id)!;
@@ -121,7 +122,7 @@ export function MatchArena({ roomCode }: { roomCode: string }) {
   if (match && matchKey !== roundKey) {
     setRoundKey(matchKey);
     if (match.phase === "reveal") {
-      setStage("claim");
+      setStage(match.lastRound?.method === "tie_toss" ? "toss" : "claim");
     } else if (match.phase === "complete") {
       setStage("reveal");
     } else {
@@ -197,7 +198,7 @@ export function MatchArena({ roomCode }: { roomCode: string }) {
     if (!match || !room) return;
     if (spectator) return;
     if (match.phase === "awaiting_choice") {
-      setStage("choice");
+      setStage("toss");
       return;
     }
     if (match.phase === "roster_fill") {
@@ -363,7 +364,8 @@ export function MatchArena({ roomCode }: { roomCode: string }) {
   const p2 = playerById(match, "p2");
   const tossName = match.tossWinner ? playerById(match, match.tossWinner).name : "";
   const canChoose = Boolean(localHost || viewer?.playerId === match.tossWinner);
-  const showCenterCard = stage === "slam" || stage === "ready" || stage === "bid" || stage === "handoff" || stage === "wait" || stage === "choice" || stage === "fill";
+  const showCenterCard = stage === "slam" || stage === "ready" || stage === "bid" || stage === "handoff" || stage === "wait" || stage === "toss" || stage === "choice" || stage === "fill";
+  const tossWinnerId = match.tossWinner ?? match.lastRound?.tossWinner ?? null;
   const ownerName = claimWinner ? playerById(match, claimWinner).name : undefined;
   const mySeat = viewer?.playerId ? playerById(match, viewer.playerId) : null;
   const activePlayer = playerById(match, active);
@@ -439,7 +441,7 @@ export function MatchArena({ roomCode }: { roomCode: string }) {
                         <p className="mt-3 text-[#d8cbb6]">You are watching. The champions open the next move.</p>
                       ) : (
                         <button onClick={openAction} className="btn-primary mt-5 rounded-full px-6 py-3 uppercase tracking-[0.16em]">
-                          {match.phase === "roster_fill" ? "Review assignment" : match.phase === "awaiting_choice" ? "See the toss" : "Open bidding"}
+                          {match.phase === "roster_fill" ? "Review assignment" : match.phase === "awaiting_choice" ? "Show the initials" : "Open bidding"}
                         </button>
                       )}
                     </motion.div>
@@ -492,25 +494,42 @@ export function MatchArena({ roomCode }: { roomCode: string }) {
                     </motion.p>
                   ) : null}
 
-                  {stage === "choice" ? (
-                    <motion.div key="choice" initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="text-center">
-                      <div className="coin mx-auto">M</div>
-                      <p className="display mt-4 text-4xl text-white">Coin toss: {tossName}</p>
-                      <p className="mt-2 text-[#d8cbb6]">
-                        Both champions passed. {tossName} may take {featured.name} for free, or assign them to the rival.
-                      </p>
-                      {canChoose ? (
-                        <div className="mt-5 flex flex-wrap justify-center gap-3">
-                          <button disabled={busy} onClick={() => choose("take")} className="btn-primary rounded-full px-6 py-3 uppercase tracking-[0.16em]">
-                            Take for $0
-                          </button>
-                          <button disabled={busy} onClick={() => choose("assign")} className="btn-ghost rounded-full px-6 py-3 uppercase tracking-[0.16em]">
-                            Assign to rival
-                          </button>
-                        </div>
-                      ) : (
-                        <p className="mt-4 text-[#d8cbb6]">Waiting for {tossName} to decide.</p>
-                      )}
+                  {stage === "toss" && tossWinnerId ? (
+                    <motion.div key={`toss-${featured.id}-${tossWinnerId}`} initial={{ opacity: 0 }} animate={{ opacity: 1 }}>
+                      <CoinFlip p1Name={p1.name} p2Name={p2.name} winner={tossWinnerId} reduceMotion={reduceMotion}>
+                        {(settled) =>
+                          !settled ? null : match.phase === "awaiting_choice" ? (
+                            <div className="mt-4">
+                              <p className="text-[#d8cbb6]">
+                                Both champions passed. {tossName} may take {featured.name} for free, or assign them to the rival.
+                              </p>
+                              {canChoose ? (
+                                <div className="mt-5 flex flex-wrap justify-center gap-3">
+                                  <button disabled={busy} onClick={() => choose("take")} className="btn-primary rounded-full px-6 py-3 uppercase tracking-[0.16em]">
+                                    Take for $0
+                                  </button>
+                                  <button disabled={busy} onClick={() => choose("assign")} className="btn-ghost rounded-full px-6 py-3 uppercase tracking-[0.16em]">
+                                    Assign to rival
+                                  </button>
+                                </div>
+                              ) : (
+                                <p className="mt-4 text-[#d8cbb6]">Waiting for {tossName} to decide.</p>
+                              )}
+                            </div>
+                          ) : (
+                            <div className="mt-4">
+                              <p className="text-[#d8cbb6]">{revealText}</p>
+                              {spectator ? (
+                                <p className="mt-4 text-[#d8cbb6]">Waiting for a champion to open the next card.</p>
+                              ) : (
+                                <button disabled={busy} onClick={nextHero} className="btn-primary mt-5 rounded-full px-6 py-3 uppercase tracking-[0.16em]">
+                                  Next hero
+                                </button>
+                              )}
+                            </div>
+                          )
+                        }
+                      </CoinFlip>
                     </motion.div>
                   ) : null}
 
