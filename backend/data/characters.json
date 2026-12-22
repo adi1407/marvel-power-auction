@@ -478,5 +478,125 @@
     ],
     "blurb": "A field commander whose eyes hit like a controlled cannon.",
     "imageUrl": "https://upload.wikimedia.org/wikipedia/en/e/e9/Cyclops_%28Scott_Summers_circa_2019%29.png"
+  },
+  {
+    "id": "spider-man",
+    "name": "Spider-Man",
+    "alias": "Peter Parker",
+    "continuity": "MCU",
+    "power": 52,
+    "tier": "hero",
+    "abilities": [
+      "Spider-sense",
+      "Wall-crawling",
+      "Super strength"
+    ],
+    "blurb": "Youth, science, and a sense that almost never lies.",
+    "imageUrl": "https://upload.wikimedia.org/wikipedia/en/2/21/Web_of_Spider-Man_Vol_1_129-1.png"
+  },
+  {
+    "id": "wolverine",
+    "name": "Wolverine",
+    "alias": "Logan",
+    "continuity": "Comics",
+    "power": 54,
+    "tier": "hero",
+    "abilities": [
+      "Adamantium claws",
+      "Healing factor",
+      "Berserker rage"
+    ],
+    "blurb": "He keeps coming back, and the claws never dull.",
+    "imageUrl": "https://upload.wikimedia.org/wikipedia/en/d/d3/Wolverine_%28circa_2024%29.jpg"
+  },
+  {
+    "id": "america-chavez",
+    "name": "America Chavez",
+    "alias": "Miss America",
+    "continuity": "MCU",
+    "power": 55,
+    "tier": "hero",
+    "abilities": [
+      "Star portals",
+      "Super strength",
+      "Multiversal travel"
+    ],
+    "blurb": "A living doorway with a punch that cracks dimensions.",
+    "imageUrl": "https://upload.wikimedia.org/wikipedia/en/4/46/America_Chavez_%28Design_from_2024%29.webp"
+  },
+  {
+    "id": "iron-man",
+    "name": "Iron Man",
+    "alias": "Tony Stark",
+    "continuity": "MCU",
+    "power": 58,
+    "tier": "hero",
+    "abilities": [
+      "Powered armor",
+      "Genius intellect",
+      "Repulsors"
+    ],
+    "blurb": "The suit is a lab, a tank, and a satellite network in one.",
+    "imageUrl": "https://upload.wikimedia.org/wikipedia/en/4/47/Iron_Man_%28circa_2018%29.png"
+  },
+  {
+    "id": "rogue",
+    "name": "Rogue",
+    "alias": "Anna Marie",
+    "continuity": "Comics",
+    "power": 58,
+    "tier": "hero",
+    "abilities": [
+      "Power absorption",
+      "Flight",
+      "Super strength"
+    ],
+    "blurb": "One touch can steal a god's gifts and leave them empty.",
+    "imageUrl": "https://upload.wikimedia.org/wikipedia/en/d/d3/Excalibur_2019_-18.jpeg"
+  },
+  {
+    "id": "she-hulk",
+    "name": "She-Hulk",
+    "alias": "Jennifer Walters",
+    "continuity": "MCU",
+    "power": 62,
+    "tier": "elite",
+    "abilities": [
+      "Gamma strength",
+      "Durability",
+      "Legal mind"
+    ],
+    "blurb": "Hulk-class power with control most rage monsters never find.",
+    "imageUrl": "https://upload.wikimedia.org/wikipedia/en/1/14/She-Hulk_Various_incarnations.jpg"
+  },
+  {
+    "id": "loki",
+    "name": "Loki",
+    "alias": "God of Mischief",
+    "continuity": "MCU",
+    "power": 64,
+    "tier": "elite",
+    "abilities": [
+      "Illusion",
+      "Sorcery",
+      "Shapeshifting"
+    ],
+    "blurb": "A prince whose lies can rewrite a battlefield.",
+    "imageUrl": "https://upload.wikimedia.org/wikipedia/en/e/ee/Various_incarnations_of_Loki_%282014%29.webp"
+  },
+  {
+    "id": "professor-x",
+    "name": "Professor X",
+    "alias": "Charles Xavier",
+    "continuity": "Comics",
+    "power": 66,
+    "tier": "elite",
+    "abilities": [
+      "Telepathy",
+      "Mind control",
+      "Psionic shields"
+    ],
+    "blurb": "The strongest mind on Earth can end a fight before it starts.",
+    "imageUrl": "https://upload.wikimedia.org/wikipedia/en/a/a8/Professor_X.png"
   }
 ]
