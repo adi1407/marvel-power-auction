@@ -6,9 +6,11 @@ from dataclasses import dataclass, field
 from app.engine import (
     GameError,
     Match,
+    adi_player,
     assign_remaining,
     champion_is_adi,
     continue_round,
+    decide_toss,
     new_match,
     place_bid,
     resolve_choice,
@@ -161,6 +163,18 @@ class RoomStore:
         room = self.get(code)
         actor = self.require_player(room, token, player)
         place_bid(self.require_match(room), actor, amount)
+        return self.view(room, token)
+
+    def decide_toss(self, code: str, token: str, winner: PlayerId, player: PlayerId | None) -> RoomState:
+        room = self.get(code)
+        match = self.require_match(room)
+        caller = adi_player(match)
+        if caller is None:
+            raise GameError("No champion is calling this toss")
+        actor = self.require_player(room, token, caller if room.mode == "local" else player)
+        if actor != caller:
+            raise GameError("Only the champion named Adi can call this toss", 403)
+        decide_toss(match, winner)
         return self.view(room, token)
 
     def choice(self, code: str, token: str, action: str) -> RoomState:

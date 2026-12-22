@@ -5,7 +5,7 @@ from typing import Literal
 from pydantic import BaseModel, Field
 
 PlayerId = Literal["p1", "p2"]
-Phase = Literal["lobby", "bidding", "awaiting_choice", "roster_fill", "reveal", "complete"]
+Phase = Literal["lobby", "bidding", "awaiting_toss", "awaiting_choice", "roster_fill", "reveal", "complete"]
 ChoiceAction = Literal["take", "assign"]
 RoomMode = Literal["local", "online"]
 SeatRole = Literal["player", "spectator"]
@@ -36,6 +36,12 @@ class BidRequest(BaseModel):
 class ChoiceRequest(BaseModel):
     token: str = Field(min_length=8, max_length=64)
     action: ChoiceAction
+
+
+class TossRequest(BaseModel):
+    token: str = Field(min_length=8, max_length=64)
+    winner: PlayerId
+    player: PlayerId | None = None
 
 
 class PublicCharacter(BaseModel):

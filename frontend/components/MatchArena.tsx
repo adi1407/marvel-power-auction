@@ -9,6 +9,7 @@ import { MarvelCard } from "@/components/MarvelCard";
 import { ShareRoom } from "@/components/ShareRoom";
 import {
   continueRound,
+  decideToss,
   fillRemaining,
   getRoom,
   placeBid,
@@ -19,7 +20,7 @@ import {
 import { championIsAdi, ratingsHideKey } from "@/lib/adi";
 import type { DraftedHero, MatchState, PlayerId, PublicPlayer, RoomState } from "@/lib/types";
 
-type Stage = "slam" | "ready" | "bid" | "handoff" | "wait" | "toss" | "choice" | "fill" | "claim" | "reveal";
+type Stage = "slam" | "ready" | "bid" | "handoff" | "wait" | "toss_call" | "toss" | "choice" | "fill" | "claim" | "reveal";
 
 function playerById(match: MatchState, id: PlayerId) {
   return match.players.find((player) => player.id === id)!;
@@ -200,6 +201,10 @@ export function MatchArena({ roomCode }: { roomCode: string }) {
     const timer = window.setTimeout(() => {
       const current = matchRef.current;
       if (!current) return;
+      if (current.phase === "awaiting_toss") {
+        setStage("toss_call");
+        return;
+      }
       if (current.phase === "awaiting_choice") {
         setStage("toss");
         return;
@@ -258,6 +263,24 @@ export function MatchArena({ roomCode }: { roomCode: string }) {
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : "Bid failed");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function callToss(winner: PlayerId) {
+    if (!match || !token) return;
+    const caller = match.players.find((player) => championIsAdi(player.name));
+    setBusy(true);
+    setError("");
+    try {
+      const next = await decideToss(roomCode, token, winner, room?.mode === "local" ? caller?.id : undefined);
+      setRoom(next);
+      if (next.match?.phase === "awaiting_choice" || next.match?.lastRound?.method === "tie_toss") {
+        setStage("toss");
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not call the toss");
     } finally {
       setBusy(false);
     }
@@ -442,7 +465,9 @@ export function MatchArena({ roomCode }: { roomCode: string }) {
   const p2 = playerById(match, "p2");
   const tossName = match.tossWinner ? playerById(match, match.tossWinner).name : "";
   const canChoose = Boolean(localHost || viewer?.playerId === match.tossWinner);
-  const showCenterCard = stage === "slam" || stage === "ready" || stage === "bid" || stage === "handoff" || stage === "wait" || stage === "toss" || stage === "choice" || stage === "fill";
+  const showCenterCard = stage === "slam" || stage === "ready" || stage === "bid" || stage === "handoff" || stage === "wait" || stage === "toss_call" || stage === "toss" || stage === "choice" || stage === "fill";
+  const adiCaller = match.players.find((player) => championIsAdi(player.name)) ?? null;
+  const canCallToss = Boolean(adiCaller && (localHost || viewer?.playerId === adiCaller.id));
   const tossWinnerId = match.tossWinner ?? match.lastRound?.tossWinner ?? null;
   const ownerName = claimWinner ? playerById(match, claimWinner).name : undefined;
   const mySeat = viewer?.playerId ? playerById(match, viewer.playerId) : null;
@@ -550,9 +575,11 @@ export function MatchArena({ roomCode }: { roomCode: string }) {
                           ? "You are watching. The next move opens on its own."
                           : match.phase === "roster_fill"
                             ? "One roster is full. This card goes to the other champion."
-                            : match.phase === "awaiting_choice"
-                              ? "Both champions passed. The initials come up next."
-                              : "Bidding opens on its own."}
+                            : match.phase === "awaiting_toss"
+                              ? `${adiCaller?.name ?? "Adi"} calls the toss.`
+                              : match.phase === "awaiting_choice"
+                                ? "Both champions passed. The initials come up next."
+                                : "Bidding opens on its own."}
                       </p>
                     </motion.div>
                   ) : null}
@@ -602,6 +629,32 @@ export function MatchArena({ roomCode }: { roomCode: string }) {
                     <motion.p key="wait" initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="display text-center text-3xl text-white">
                       {mySeat?.locked ? "Bid locked. Waiting for the rival." : "Waiting for both champions to lock."}
                     </motion.p>
+                  ) : null}
+
+                  {stage === "toss_call" ? (
+                    <motion.div key="toss-call" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} className="text-center">
+                      <p className="text-xs uppercase tracking-[0.24em] text-[#b7aa96]">Toss call</p>
+                      <p className="display mt-2 text-3xl text-white md:text-4xl">
+                        {adiCaller?.name ?? "Adi"} decides who wins the toss
+                      </p>
+                      <p className="mt-3 text-[#d8cbb6]">
+                        {match.tossReason === "tie_toss"
+                          ? "The bids tied. The called winner takes the hero and pays."
+                          : "Both champions passed. The called winner then takes or assigns the hero."}
+                      </p>
+                      {canCallToss ? (
+                        <div className="mt-5 flex flex-wrap justify-center gap-3">
+                          <button disabled={busy} onClick={() => callToss("p1")} className="btn-primary rounded-full px-6 py-3 uppercase tracking-[0.16em]">
+                            {p1.name} wins the toss
+                          </button>
+                          <button disabled={busy} onClick={() => callToss("p2")} className="btn-ghost rounded-full px-6 py-3 uppercase tracking-[0.16em]">
+                            {p2.name} wins the toss
+                          </button>
+                        </div>
+                      ) : (
+                        <p className="mt-4 text-[#d8cbb6]">Waiting for {adiCaller?.name ?? "Adi"} to call the toss.</p>
+                      )}
+                    </motion.div>
                   ) : null}
 
                   {stage === "toss" && tossWinnerId ? (

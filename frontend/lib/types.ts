@@ -1,5 +1,5 @@
 export type PlayerId = "p1" | "p2";
-export type Phase = "lobby" | "bidding" | "awaiting_choice" | "roster_fill" | "reveal" | "complete";
+export type Phase = "lobby" | "bidding" | "awaiting_toss" | "awaiting_choice" | "roster_fill" | "reveal" | "complete";
 export type RoomMode = "local" | "online";
 export type SeatRole = "player" | "spectator";
 

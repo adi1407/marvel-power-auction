@@ -63,11 +63,29 @@ def champion_is_adi(name: str) -> bool:
     return "adi" in tokens
 
 
-def choose_toss(match: Match) -> PlayerId:
+def adi_player(match: Match) -> PlayerId | None:
     favored = [pid for pid in PLAYERS if champion_is_adi(match.players[pid].name)]
     if len(favored) == 1:
         return favored[0]
+    return None
+
+
+def choose_toss(match: Match) -> PlayerId:
     return match.rng.choice(PLAYERS)
+
+
+def _open_toss(match: Match, hero: Character, reason: str, bids: dict[str, int], paid: int) -> None:
+    match.toss_winner = None
+    match.toss_reason = reason
+    match.phase = "awaiting_toss"
+    match.last_round = RoundReveal(
+        hero=public_character(hero, reveal=True),
+        bids=bids,
+        winner=None,
+        method=reason,
+        paid=paid,
+        tossWinner=None,
+    )
 
 
 def public_character(hero: Character, reveal: bool) -> PublicCharacter:
@@ -244,6 +262,9 @@ def place_bid(match: Match, player: PlayerId, amount: int) -> Match:
     assert bid1 is not None and bid2 is not None
 
     if bid1 == 0 and bid2 == 0:
+        if adi_player(match):
+            _open_toss(match, hero, "both_pass", {"p1": 0, "p2": 0}, 0)
+            return match
         toss = choose_toss(match)
         match.toss_winner = toss
         match.toss_reason = "both_pass"
@@ -269,6 +290,9 @@ def place_bid(match: Match, player: PlayerId, amount: int) -> Match:
         method = "high_bid"
         toss_winner = None
     else:
+        if adi_player(match):
+            _open_toss(match, hero, "tie_toss", {"p1": bid1, "p2": bid2}, bid1)
+            return match
         winner = choose_toss(match)
         paid = bid1
         method = "tie_toss"
@@ -282,6 +306,45 @@ def place_bid(match: Match, player: PlayerId, amount: int) -> Match:
         method=method,
         paid=paid,
         tossWinner=toss_winner,
+        assignedTo=winner,
+    )
+    _hold_reveal(match)
+    return match
+
+
+def decide_toss(match: Match, winner: PlayerId) -> Match:
+    if match.phase != "awaiting_toss":
+        raise GameError("No coin-toss call is pending")
+    if winner not in PLAYERS:
+        raise GameError("Choose which champion wins the toss")
+    if adi_player(match) is None:
+        raise GameError("Only a champion named Adi can call this toss")
+    hero = match.pack[match.index]
+    reason = match.toss_reason
+    last = match.last_round
+    if reason == "both_pass":
+        match.toss_winner = winner
+        match.phase = "awaiting_choice"
+        match.last_round = RoundReveal(
+            hero=public_character(hero, reveal=True),
+            bids={"p1": 0, "p2": 0},
+            winner=None,
+            method="both_pass",
+            paid=0,
+            tossWinner=winner,
+        )
+        return match
+    if reason != "tie_toss" or last is None:
+        raise GameError("This toss call is incomplete")
+    paid = last.paid
+    _award(match, winner, hero, paid, "tie_toss")
+    match.last_round = RoundReveal(
+        hero=public_character(hero, reveal=True),
+        bids=last.bids,
+        winner=winner,
+        method="tie_toss",
+        paid=paid,
+        tossWinner=winner,
         assignedTo=winner,
     )
     _hold_reveal(match)

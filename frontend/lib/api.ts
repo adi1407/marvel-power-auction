@@ -72,6 +72,13 @@ export function placeBid(code: string, token: string, amount: number, player?: P
   });
 }
 
+export function decideToss(code: string, token: string, winner: PlayerId, player?: PlayerId) {
+  return request<RoomState>(`/rooms/${code.toUpperCase()}/toss`, {
+    method: "POST",
+    body: JSON.stringify({ token, winner, player }),
+  });
+}
+
 export function resolveChoice(code: string, token: string, action: "take" | "assign") {
   return request<RoomState>(`/rooms/${code.toUpperCase()}/choice`, {
     method: "POST",

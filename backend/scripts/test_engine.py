@@ -1,8 +1,10 @@
 from app.engine import (
+    adi_player,
     assign_remaining,
     champion_is_adi,
     choose_toss,
     continue_round,
+    decide_toss,
     new_match,
     place_bid,
     revealed_players,
@@ -63,29 +65,41 @@ def main() -> None:
         pass_match = new_match(f"ADI-PASS-{label}", label, "Steve")
         place_bid(pass_match, "p1", 0)
         place_bid(pass_match, "p2", 0)
-        assert pass_match.phase == "awaiting_choice"
-        assert pass_match.toss_winner == "p1"
+        assert pass_match.phase == "awaiting_toss"
+        assert pass_match.toss_winner is None
         assert pass_match.toss_reason == "both_pass"
+        assert adi_player(pass_match) == "p1"
+        decide_toss(pass_match, "p2")
+        assert pass_match.phase == "awaiting_choice"
+        assert pass_match.toss_winner == "p2"
 
         rival_first = new_match(f"ADI-PASS-P2-{label}", "Steve", label)
         place_bid(rival_first, "p1", 0)
         place_bid(rival_first, "p2", 0)
-        assert rival_first.toss_winner == "p2"
+        assert rival_first.phase == "awaiting_toss"
+        assert adi_player(rival_first) == "p2"
+        decide_toss(rival_first, "p1")
+        assert rival_first.toss_winner == "p1"
 
         tie_match = new_match(f"ADI-TIE-{label}", "Steve", label)
         place_bid(tie_match, "p1", 7)
         place_bid(tie_match, "p2", 7)
+        assert tie_match.phase == "awaiting_toss"
+        assert tie_match.toss_reason == "tie_toss"
+        decide_toss(tie_match, "p1")
         assert tie_match.last_round is not None
         assert tie_match.last_round.method == "tie_toss"
-        assert tie_match.last_round.winner == "p2"
-        assert tie_match.players["p2"].team[-1].character.id == tie_match.pack[0].id
+        assert tie_match.last_round.winner == "p1"
+        assert tie_match.players["p1"].team[-1].character.id == tie_match.pack[0].id
 
     fair = new_match("FAIR-TOSS", "Tony", "Steve")
     fair.rng.choice = lambda _players: "p2"  # type: ignore[method-assign]
     assert choose_toss(fair) == "p2"
-    adi_present = new_match("ADI-OVERRIDE", "Tony", "aDi")
-    adi_present.rng.choice = lambda _players: "p1"  # type: ignore[method-assign]
-    assert choose_toss(adi_present) == "p2"
+    adi_present = new_match("ADI-CALL", "Tony", "aDi")
+    place_bid(adi_present, "p1", 0)
+    place_bid(adi_present, "p2", 0)
+    assert adi_present.phase == "awaiting_toss"
+    assert adi_present.toss_winner is None
 
     match = new_match("TEST02", "Tony", "Steve")
     place_bid(match, "p1", 0)
@@ -156,6 +170,24 @@ def main() -> None:
     assert rival_view.match.currentHero.power is None
     assert watcher_view.match is not None and watcher_view.match.currentHero is not None
     assert watcher_view.match.currentHero.power is None
+
+    call_room = ROOMS.create("online", "Adi", None)
+    call_code = call_room.room.code
+    call_rival = ROOMS.join(call_code, "Steve", "player")
+    ROOMS.start(call_code, call_room.token)
+    ROOMS.bid(call_code, call_room.token, 0, None)
+    pending = ROOMS.bid(call_code, call_rival.token, 0, None)
+    assert pending.match is not None
+    assert pending.match.phase == "awaiting_toss"
+    try:
+        ROOMS.decide_toss(call_code, call_rival.token, "p2", None)
+        raise AssertionError("rival should not call Adi's toss")
+    except Exception as exc:  # noqa: BLE001
+        assert "Adi" in str(exc)
+    called = ROOMS.decide_toss(call_code, call_room.token, "p2", None)
+    assert called.match is not None
+    assert called.match.phase == "awaiting_choice"
+    assert called.match.tossWinner == "p2"
 
     print("roster", len(roster))
     print("room", code)

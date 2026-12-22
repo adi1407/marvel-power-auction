@@ -18,6 +18,7 @@ from app.schemas import (
     RoomAuthResponse,
     RoomState,
     TokenRequest,
+    TossRequest,
     VerdictResponse,
 )
 from app.verdict import build_verdict
@@ -98,6 +99,15 @@ def start_room(code: str, payload: TokenRequest) -> RoomState:
 def bid(code: str, payload: BidRequest) -> RoomState:
     try:
         return ROOMS.bid(code, payload.token, payload.amount, payload.player)
+    except GameError as exc:
+        _raise(exc)
+        raise
+
+
+@app.post("/rooms/{code}/toss", response_model=RoomState)
+def toss(code: str, payload: TossRequest) -> RoomState:
+    try:
+        return ROOMS.decide_toss(code, payload.token, payload.winner, payload.player)
     except GameError as exc:
         _raise(exc)
         raise
