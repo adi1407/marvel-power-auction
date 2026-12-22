@@ -718,5 +718,125 @@
     ],
     "blurb": "Entire cities become weapons when the magnetic field obeys him.",
     "imageUrl": "https://upload.wikimedia.org/wikipedia/en/e/e9/Magneto_%28Marvel_Comics_character%29.jpg"
+  },
+  {
+    "id": "hela",
+    "name": "Hela",
+    "alias": "Goddess of Death",
+    "continuity": "MCU",
+    "power": 75,
+    "tier": "elite",
+    "abilities": [
+      "Necrotic blades",
+      "Army of the dead",
+      "Asgardian power"
+    ],
+    "blurb": "Asgard's dark crown, strongest on the ground she claims.",
+    "imageUrl": "https://upload.wikimedia.org/wikipedia/en/d/db/Hela.png"
+  },
+  {
+    "id": "hulk",
+    "name": "Hulk",
+    "alias": "Bruce Banner",
+    "continuity": "MCU",
+    "power": 76,
+    "tier": "elite",
+    "abilities": [
+      "Limitless rage strength",
+      "Durability",
+      "Leap"
+    ],
+    "blurb": "The madder he gets, the less the world can hold him.",
+    "imageUrl": "https://upload.wikimedia.org/wikipedia/en/a/aa/Hulk_%28circa_2019%29.png"
+  },
+  {
+    "id": "kang",
+    "name": "Kang",
+    "alias": "The Conqueror",
+    "continuity": "MCU",
+    "power": 77,
+    "tier": "elite",
+    "abilities": [
+      "Time tech",
+      "Variant armies",
+      "Future armor"
+    ],
+    "blurb": "A warlord who treats centuries like chess squares.",
+    "imageUrl": "https://upload.wikimedia.org/wikipedia/en/0/06/Kang_the_Conqueror.png"
+  },
+  {
+    "id": "thor",
+    "name": "Thor",
+    "alias": "God of Thunder",
+    "continuity": "MCU",
+    "power": 78,
+    "tier": "elite",
+    "abilities": [
+      "Mjolnir / Stormbreaker",
+      "Lightning",
+      "Asgardian might"
+    ],
+    "blurb": "Thunder given a heartbeat, worthy or not.",
+    "imageUrl": "https://upload.wikimedia.org/wikipedia/en/1/1a/Thor_%28Marvel_Comics%29.png"
+  },
+  {
+    "id": "captain-marvel",
+    "name": "Captain Marvel",
+    "alias": "Carol Danvers",
+    "continuity": "MCU",
+    "power": 80,
+    "tier": "elite",
+    "abilities": [
+      "Photon energy",
+      "Flight",
+      "Cosmic strength"
+    ],
+    "blurb": "A living starfighter who punches through warships.",
+    "imageUrl": "https://upload.wikimedia.org/wikipedia/en/0/02/Carol_Danvers_-_%28evolution%29.jpg"
+  },
+  {
+    "id": "apocalypse",
+    "name": "Apocalypse",
+    "alias": "En Sabah Nur",
+    "continuity": "Comics",
+    "power": 81,
+    "tier": "elite",
+    "abilities": [
+      "Molecular control",
+      "Body morphing",
+      "Immortality"
+    ],
+    "blurb": "The first mutant, remade across ages into a walking extinction.",
+    "imageUrl": "https://upload.wikimedia.org/wikipedia/en/a/a0/Apocalypse_%28En_Sabah_Nur_-_circa_2009%29.jpg"
+  },
+  {
+    "id": "doctor-strange",
+    "name": "Doctor Strange",
+    "alias": "Sorcerer Supreme",
+    "continuity": "MCU",
+    "power": 82,
+    "tier": "elite",
+    "abilities": [
+      "Mystic arts",
+      "Time Stone lore",
+      "Multiverse defense"
+    ],
+    "blurb": "Earth's last mystic door, held by a surgeon's precision.",
+    "imageUrl": "https://upload.wikimedia.org/wikipedia/en/4/4f/Doctor_Strange_Vol_4_2_Ross_Variant_Textless.jpg"
+  },
+  {
+    "id": "scarlet-witch-mcu",
+    "name": "Scarlet Witch",
+    "alias": "Wanda Maximoff",
+    "continuity": "MCU",
+    "power": 84,
+    "tier": "elite",
+    "abilities": [
+      "Chaos magic",
+      "Reality rewrite",
+      "Energy blasts"
+    ],
+    "blurb": "Grief and chaos magic that can unmake a town or a timeline.",
+    "imageUrl": "https://upload.wikimedia.org/wikipedia/en/e/ec/Scarlet_Witch_Various_incarnations_2021.jpg"
   }
 ]
