@@ -1,0 +1,381 @@
+@import "tailwindcss";
+
+:root {
+  --bg: #07060a;
+  --crimson: #e10600;
+  --gold: #f0c14b;
+  --cream: #f6efe2;
+  --muted: #b7aa96;
+}
+
+@theme inline {
+  --color-background: var(--bg);
+  --color-foreground: var(--cream);
+  --font-sans: var(--font-oswald);
+  --font-display: var(--font-bebas);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  min-height: 100%;
+}
+
+body {
+  margin: 0;
+  color: var(--cream);
+  background:
+    radial-gradient(circle at 12% 8%, rgba(225, 6, 0, 0.28), transparent 32%),
+    radial-gradient(circle at 88% 0%, rgba(240, 193, 75, 0.16), transparent 28%),
+    linear-gradient(180deg, #12070a 0%, #07060a 42%, #050508 100%);
+  font-family: var(--font-oswald), sans-serif;
+}
+
+body::before {
+  content: "";
+  pointer-events: none;
+  position: fixed;
+  inset: 0;
+  background-image:
+    linear-gradient(rgba(255, 255, 255, 0.025) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255, 255, 255, 0.025) 1px, transparent 1px);
+  background-size: 28px 28px;
+  mask-image: radial-gradient(circle at center, black, transparent 82%);
+}
+
+.display {
+  font-family: var(--font-bebas), sans-serif;
+  letter-spacing: 0.06em;
+}
+
+.panel {
+  background: linear-gradient(180deg, rgba(28, 16, 18, 0.92), rgba(10, 8, 12, 0.92));
+  border: 1px solid rgba(240, 193, 75, 0.22);
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.45);
+}
+
+.gold-line {
+  height: 1px;
+  background: linear-gradient(90deg, transparent, var(--gold), transparent);
+}
+
+.btn-primary {
+  background: linear-gradient(180deg, #ff2a22, #b10500);
+  color: white;
+  border: 1px solid rgba(255, 210, 120, 0.35);
+  box-shadow: 0 8px 24px rgba(225, 6, 0, 0.35);
+}
+
+.btn-ghost {
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(240, 193, 75, 0.28);
+  color: var(--cream);
+}
+
+.coin {
+  width: 132px;
+  height: 132px;
+  border-radius: 999px;
+  background:
+    radial-gradient(circle at 30% 28%, #ffe9a3, #d4a017 42%, #8a5a00 78%);
+  color: #3b2500;
+  display: grid;
+  place-items: center;
+  font-family: var(--font-bebas), sans-serif;
+  font-size: 42px;
+  box-shadow:
+    inset 0 0 0 8px rgba(255, 236, 170, 0.35),
+    0 16px 40px rgba(0, 0, 0, 0.45);
+}
+
+.arena-table {
+  position: relative;
+  overflow: hidden;
+  border-radius: 32px;
+  background:
+    radial-gradient(circle at 50% 42%, rgba(225, 6, 0, 0.16), transparent 42%),
+    linear-gradient(180deg, rgba(18, 10, 12, 0.55), rgba(6, 5, 8, 0.92));
+  border: 1px solid rgba(240, 193, 75, 0.18);
+  box-shadow: inset 0 0 80px rgba(0, 0, 0, 0.45);
+}
+
+.player-mat {
+  min-height: 220px;
+  border-radius: 24px;
+  padding: 16px;
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.04), rgba(0, 0, 0, 0.28)),
+    repeating-linear-gradient(
+      135deg,
+      rgba(240, 193, 75, 0.05) 0 10px,
+      transparent 10px 20px
+    );
+  border: 1px solid rgba(240, 193, 75, 0.2);
+}
+
+.player-mat.is-claiming {
+  box-shadow: 0 0 0 2px rgba(240, 193, 75, 0.7), 0 0 40px rgba(225, 6, 0, 0.28);
+}
+
+.marvel-card {
+  position: relative;
+  isolation: isolate;
+  color: #f6efe2;
+  background: #12090c;
+  box-shadow:
+    0 24px 50px rgba(0, 0, 0, 0.55),
+    0 0 0 1px rgba(255, 255, 255, 0.08);
+}
+
+.marvel-card-full {
+  width: min(100%, 320px);
+  border-radius: 22px;
+}
+
+.marvel-card-mini {
+  width: 118px;
+  border-radius: 14px;
+}
+
+.marvel-card-foil {
+  pointer-events: none;
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  padding: 3px;
+  background: var(--foil);
+  -webkit-mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  z-index: 3;
+}
+
+.marvel-card-foil::after {
+  content: "";
+  position: absolute;
+  inset: -40%;
+  background: linear-gradient(
+    115deg,
+    transparent 30%,
+    rgba(255, 255, 255, 0.38) 48%,
+    transparent 62%
+  );
+  animation: holo-sweep 3.4s linear infinite;
+}
+
+.marvel-card-inner {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  height: 100%;
+  flex-direction: column;
+  overflow: hidden;
+  border-radius: inherit;
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.04), transparent 28%),
+    #10080b;
+}
+
+.marvel-card-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 12px 12px 8px;
+}
+
+.marvel-card-mini .marvel-card-head {
+  padding: 8px 8px 6px;
+}
+
+.marvel-card-kicker {
+  font-size: 10px;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: #f0c14b;
+}
+
+.marvel-card-name {
+  font-size: 28px;
+  line-height: 0.9;
+  color: white;
+}
+
+.marvel-card-mini .marvel-card-name {
+  font-size: 16px;
+}
+
+.marvel-card-alias {
+  margin-top: 2px;
+  font-size: 12px;
+  color: #d8cbb6;
+}
+
+.marvel-card-power {
+  min-width: 52px;
+  border-radius: 12px;
+  padding: 4px 6px 2px;
+  text-align: center;
+  background: radial-gradient(circle at 50% 20%, #ff4a3d, #8d0500);
+  box-shadow: 0 0 18px rgba(225, 6, 0, 0.45);
+}
+
+.marvel-card-mini .marvel-card-power {
+  min-width: 36px;
+  border-radius: 8px;
+}
+
+.marvel-card-power span {
+  display: block;
+  font-size: 9px;
+  letter-spacing: 0.16em;
+}
+
+.marvel-card-power strong {
+  display: block;
+  font-size: 28px;
+  line-height: 0.9;
+}
+
+.marvel-card-mini .marvel-card-power strong {
+  font-size: 18px;
+}
+
+.marvel-card-art {
+  position: relative;
+  height: 188px;
+  margin: 0 10px;
+  overflow: hidden;
+  border-radius: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.marvel-card-mini .marvel-card-art {
+  height: 92px;
+  margin: 0 7px;
+  border-radius: 8px;
+}
+
+.marvel-card-art-fade {
+  pointer-events: none;
+  position: absolute;
+  inset: auto 0 0;
+  height: 42%;
+  background: linear-gradient(transparent, rgba(8, 4, 6, 0.88));
+}
+
+.marvel-card-tier {
+  position: absolute;
+  left: 8px;
+  bottom: 8px;
+  border-radius: 999px;
+  padding: 2px 8px;
+  font-size: 10px;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  background: rgba(0, 0, 0, 0.62);
+  color: #f0c14b;
+}
+
+.marvel-card-blurb {
+  margin: 10px 12px 0;
+  font-size: 13px;
+  line-height: 1.35;
+  color: #e8dcc8;
+}
+
+.marvel-card-abilities {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 10px 12px 0;
+  padding: 0;
+  list-style: none;
+}
+
+.marvel-card-abilities li {
+  border-radius: 999px;
+  padding: 3px 8px;
+  font-size: 11px;
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.marvel-card-mini-meta {
+  margin: 6px 8px 0;
+  font-size: 10px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #f0c14b;
+}
+
+.marvel-card-foot {
+  margin-top: auto;
+  padding: 10px 12px 12px;
+  font-size: 10px;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: #b7aa96;
+}
+
+.marvel-card-mini .marvel-card-foot {
+  padding: 6px 8px 8px;
+  font-size: 8px;
+}
+
+.marvel-card-owner {
+  color: #f0c14b;
+}
+
+.tier-street {
+  --foil: linear-gradient(135deg, #d9dee7, #6d7684 40%, #f4f7fb 70%, #4d5560);
+}
+
+.tier-hero {
+  --foil: linear-gradient(135deg, #ffb3ad, #e10600 38%, #ffd2a8 68%, #7a0400);
+}
+
+.tier-elite {
+  --foil: linear-gradient(135deg, #fff1b8, #d4a017 36%, #fff7d6 64%, #8a5a00);
+}
+
+.tier-cosmic {
+  --foil: linear-gradient(135deg, #9af0ff, #7a5cff 28%, #ff4fd8 58%, #f0c14b 82%, #9af0ff);
+}
+
+.slam-flash {
+  pointer-events: none;
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(circle, rgba(255, 236, 180, 0.45), transparent 55%);
+  animation: slam-flash 520ms ease-out forwards;
+}
+
+@keyframes holo-sweep {
+  from {
+    transform: translateX(-30%) rotate(8deg);
+  }
+  to {
+    transform: translateX(30%) rotate(8deg);
+  }
+}
+
+@keyframes slam-flash {
+  from {
+    opacity: 0.9;
+  }
+  to {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .marvel-card-foil::after,
+  .slam-flash {
+    animation: none;
+  }
+}
