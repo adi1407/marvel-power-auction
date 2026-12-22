@@ -1,0 +1,23 @@
+# Python
+backend/.venv/
+backend/**/__pycache__/
+*.pyc
+
+# Node
+frontend/node_modules/
+frontend/.next/
+frontend/out/
+
+# Env
+.env
+.env.local
+frontend/.env.local
+frontend/.env*.local
+
+# Deploy
+.vercel
+frontend/.vercel
+
+# OS
+.DS_Store
+Thumbs.db
