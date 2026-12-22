@@ -958,5 +958,125 @@
     ],
     "blurb": "No more mutants is not a spell. It is a rewrite of Earth.",
     "imageUrl": "https://upload.wikimedia.org/wikipedia/en/e/ec/Scarlet_Witch_Various_incarnations_2021.jpg"
+  },
+  {
+    "id": "phoenix",
+    "name": "Phoenix",
+    "alias": "Phoenix Force host",
+    "continuity": "Comics",
+    "power": 94,
+    "tier": "cosmic",
+    "abilities": [
+      "Phoenix Force",
+      "Telepathy",
+      "Resurrection fire"
+    ],
+    "blurb": "The spark of life and death wearing a mutant's face.",
+    "imageUrl": "https://upload.wikimedia.org/wikipedia/en/3/39/X-Men_-_Phoenix_Force.jpg"
+  },
+  {
+    "id": "franklin-richards",
+    "name": "Franklin Richards",
+    "alias": "Powerhouse",
+    "continuity": "Comics",
+    "power": 95,
+    "tier": "cosmic",
+    "abilities": [
+      "Reality warping",
+      "Psionics",
+      "Universe creation"
+    ],
+    "blurb": "A child who can dream a cosmos into being.",
+    "imageUrl": "https://upload.wikimedia.org/wikipedia/en/2/27/Franklin_Richards_%28Fantastic_Four_character%29.png"
+  },
+  {
+    "id": "galactus",
+    "name": "Galactus",
+    "alias": "Devourer of Worlds",
+    "continuity": "Comics",
+    "power": 96,
+    "tier": "cosmic",
+    "abilities": [
+      "Power Cosmic",
+      "World consumption",
+      "Cosmic awareness"
+    ],
+    "blurb": "A force of nature that eats planets to keep the universe in balance.",
+    "imageUrl": "https://upload.wikimedia.org/wikipedia/en/a/a7/Galactus_%282018%29.jpg"
+  },
+  {
+    "id": "molecule-man",
+    "name": "Molecule Man",
+    "alias": "Owen Reece",
+    "continuity": "Comics",
+    "power": 97,
+    "tier": "cosmic",
+    "abilities": [
+      "Molecular control",
+      "Matter rewrite",
+      "Energy mastery"
+    ],
+    "blurb": "If it is made of molecules, it already belongs to him.",
+    "imageUrl": "https://upload.wikimedia.org/wikipedia/en/5/5f/Molecule_Man.jpg"
+  },
+  {
+    "id": "beyonder",
+    "name": "Beyonder",
+    "alias": "From Beyond",
+    "continuity": "Comics",
+    "power": 98,
+    "tier": "cosmic",
+    "abilities": [
+      "Near omnipotence",
+      "Reality control",
+      "Cosmic experiments"
+    ],
+    "blurb": "A being from outside the multiverse treating heroes like toys.",
+    "imageUrl": "https://upload.wikimedia.org/wikipedia/en/a/a7/Beyonder.png"
+  },
+  {
+    "id": "emperor-doom",
+    "name": "Emperor Doom",
+    "alias": "God Emperor",
+    "continuity": "Comics",
+    "power": 97,
+    "tier": "cosmic",
+    "abilities": [
+      "Battleworld rule",
+      "Stolen Beyonder power",
+      "Reality command"
+    ],
+    "blurb": "Doom on a throne built from a stolen multiverse.",
+    "imageUrl": "https://upload.wikimedia.org/wikipedia/en/e/e1/Doctor_Doom_%28circa_2019%29.png"
+  },
+  {
+    "id": "doctor-doom",
+    "name": "Doctor Doom",
+    "alias": "Victor von Doom",
+    "continuity": "Comics",
+    "power": 79,
+    "tier": "elite",
+    "abilities": [
+      "Armor",
+      "Sorcery",
+      "Genius intellect"
+    ],
+    "blurb": "Science and magic in one iron mask.",
+    "imageUrl": "https://upload.wikimedia.org/wikipedia/en/e/e1/Doctor_Doom_%28circa_2019%29.png"
+  },
+  {
+    "id": "strange-supreme",
+    "name": "Strange Supreme",
+    "alias": "Dark Strange",
+    "continuity": "Comics",
+    "power": 92,
+    "tier": "cosmic",
+    "abilities": [
+      "Absorbed mystic beings",
+      "Forbidden spells",
+      "Reality tears"
+    ],
+    "blurb": "A Sorcerer who swallowed monsters to save what he loved.",
+    "imageUrl": "https://upload.wikimedia.org/wikipedia/en/4/4f/Doctor_Strange_Vol_4_2_Ross_Variant_Textless.jpg"
   }
 ]
