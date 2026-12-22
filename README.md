@@ -44,5 +44,7 @@ Open [http://localhost:3000](http://localhost:3000). The API defaults to `http:/
 - Heroes appear one at a time. Both players lock a secret bid or pass.
 - Highest bid wins and pays. Equal bids use a coin toss.
 - If both pass, the toss winner takes the hero for free or assigns them to the rival.
-- Each team holds five heroes. After one roster is full, remaining cards assign automatically to the other champion for $0.
+- Each team holds five heroes. After one roster is full, a champion assigns each remaining card to the rival.
+- Card power and tier stay hidden until the final verdict.
+- Play on one device, or create a room code and share it. Two champions can join, plus up to three spectators.
 - Both teams finish with five heroes. The higher average power wins. Abstract supreme beings such as the One-Above-All are excluded from the roster.

@@ -37,6 +37,7 @@ function RosterColumn({
               variant="mini"
               owner={player.name}
               paid={slot.paid}
+              showRating
             />
           ))
         )}

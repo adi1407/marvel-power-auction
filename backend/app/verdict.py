@@ -1,39 +1,42 @@
 from __future__ import annotations
 
 from app.engine import Match
-from app.roster import Character
-from app.schemas import DraftedHero, PublicPlayer, VerdictResponse
+from app.schemas import DraftedHero, PublicCharacter, PublicPlayer, VerdictResponse
+
+
+def _power(slot: DraftedHero) -> int:
+    return slot.character.power or 0
 
 
 def _average(team: list[DraftedHero]) -> float | None:
     if not team:
         return None
-    return round(sum(slot.character.power for slot in team) / len(team), 1)
+    return round(sum(_power(slot) for slot in team) / len(team), 1)
 
 
 def _best_value(team: list[DraftedHero]) -> DraftedHero | None:
     if not team:
         return None
-    return max(team, key=lambda slot: (slot.character.power / max(slot.paid, 1), slot.character.power))
+    return max(team, key=lambda slot: (_power(slot) / max(slot.paid, 1), _power(slot)))
 
 
 def _overpay(team: list[DraftedHero]) -> DraftedHero | None:
     paid = [slot for slot in team if slot.paid >= 25]
     if not paid:
         return None
-    return max(paid, key=lambda slot: slot.paid - slot.character.power)
+    return max(paid, key=lambda slot: slot.paid - _power(slot))
 
 
-def _anchor(team: list[DraftedHero]) -> Character | None:
+def _anchor(team: list[DraftedHero]) -> PublicCharacter | None:
     if not team:
         return None
-    return max(team, key=lambda slot: slot.character.power).character
+    return max(team, key=_power).character
 
 
-def _drag(team: list[DraftedHero]) -> Character | None:
+def _drag(team: list[DraftedHero]) -> PublicCharacter | None:
     if not team:
         return None
-    return min(team, key=lambda slot: slot.character.power).character
+    return min(team, key=_power).character
 
 
 def build_verdict(match: Match, public_players: list[PublicPlayer]) -> VerdictResponse:
@@ -41,8 +44,8 @@ def build_verdict(match: Match, public_players: list[PublicPlayer]) -> VerdictRe
     avg1 = _average(p1.team)
     avg2 = _average(p2.team)
     totals = {
-        "p1": sum(slot.character.power for slot in p1.team),
-        "p2": sum(slot.character.power for slot in p2.team),
+        "p1": sum(_power(slot) for slot in p1.team),
+        "p2": sum(_power(slot) for slot in p2.team),
     }
 
     winner = None
@@ -107,7 +110,7 @@ def build_verdict(match: Match, public_players: list[PublicPlayer]) -> VerdictRe
             reasons.append(
                 f"Best value for {player.name}: {value.character.name} at ${value.paid} for power {value.character.power}."
             )
-        if overpay and overpay.paid >= overpay.character.power:
+        if overpay and overpay.paid >= _power(overpay):
             reasons.append(
                 f"{player.name} overpaid ${overpay.paid} for {overpay.character.name} (power {overpay.character.power})."
             )

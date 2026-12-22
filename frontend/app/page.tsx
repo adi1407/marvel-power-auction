@@ -7,6 +7,8 @@ const RULES = [
   "If both pass, the toss winner may take the hero for free or assign them to the rival.",
   "A team holds five heroes. Once one roster is full, every remaining card goes to the rival.",
   "The higher average power wins. A weak pickup can sink a roster.",
+  "Card ratings stay sealed until the verdict. Study the hero, then bid.",
+  "Play on one device, or share a room code. Two champions draft, and three spectators can watch.",
 ];
 
 export default function Home() {
@@ -24,6 +26,9 @@ export default function Home() {
       <div className="mt-8 flex flex-wrap gap-3">
         <Link href="/play" className="btn-primary rounded-full px-7 py-3 text-lg uppercase tracking-[0.18em]">
           Start the draft
+        </Link>
+        <Link href="/join" className="btn-ghost rounded-full px-7 py-3 text-lg uppercase tracking-[0.18em]">
+          Join a room
         </Link>
         <a href="#rules" className="btn-ghost rounded-full px-7 py-3 text-lg uppercase tracking-[0.18em]">
           How it plays

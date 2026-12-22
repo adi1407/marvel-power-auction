@@ -11,6 +11,7 @@ from app.schemas import (
     DraftedHero,
     MatchState,
     PlayerId,
+    PublicCharacter,
     PublicPlayer,
     RoundReveal,
 )
@@ -49,43 +50,51 @@ class Match:
     rng: random.Random = field(default_factory=random.Random)
 
 
-class MatchStore:
-    def __init__(self) -> None:
-        self._matches: dict[str, Match] = {}
-
-    def create(self, player1: str, player2: str) -> Match:
-        match = Match(
-            id=uuid.uuid4().hex[:10],
-            players={
-                "p1": Player(id="p1", name=player1.strip()),
-                "p2": Player(id="p2", name=player2.strip()),
-            },
-            pack=draw_balanced_pack(),
-        )
-        self._matches[match.id] = match
-        return match
-
-    def get(self, match_id: str) -> Match:
-        match = self._matches.get(match_id)
-        if not match:
-            raise GameError("Match not found", 404)
-        return match
-
-
-STORE = MatchStore()
-
-
 def other(player: PlayerId) -> PlayerId:
     return "p2" if player == "p1" else "p1"
 
 
+def public_character(hero: Character, reveal: bool) -> PublicCharacter:
+    return PublicCharacter(
+        id=hero.id,
+        name=hero.name,
+        alias=hero.alias,
+        continuity=hero.continuity,
+        power=hero.power if reveal else None,
+        tier=hero.tier if reveal else None,
+        abilities=hero.abilities,
+        blurb=hero.blurb,
+        imageUrl=hero.imageUrl,
+    )
+
+
+def public_draft(slot: DraftedHero, reveal: bool) -> DraftedHero:
+    source = slot.character
+    hero = Character(
+        id=source.id,
+        name=source.name,
+        alias=source.alias,
+        continuity=source.continuity,
+        power=source.power or 1,
+        tier=source.tier or "hero",
+        abilities=source.abilities,
+        blurb=source.blurb,
+        imageUrl=source.imageUrl,
+    )
+    return DraftedHero(character=public_character(hero, reveal), paid=slot.paid, method=slot.method)
+
+
 def current_hero(match: Match) -> Character | None:
-    if match.phase == "complete" or match.index >= len(match.pack):
+    if match.phase in {"complete", "lobby"} or match.index >= len(match.pack):
         return None
     return match.pack[match.index]
 
 
-def public_players(match: Match) -> list[PublicPlayer]:
+def revealed_players(match: Match) -> list[PublicPlayer]:
+    return public_players(match, reveal=True)
+
+
+def public_players(match: Match, reveal: bool = False) -> list[PublicPlayer]:
     result: list[PublicPlayer] = []
     for pid in PLAYERS:
         player = match.players[pid]
@@ -94,23 +103,52 @@ def public_players(match: Match) -> list[PublicPlayer]:
                 id=pid,
                 name=player.name,
                 cash=player.cash,
-                team=player.team,
+                team=[public_draft(slot, reveal) for slot in player.team],
                 locked=match.bids[pid] is not None and match.phase == "bidding",
             )
         )
     return result
 
 
-def to_state(match: Match) -> MatchState:
+def to_state(match: Match, reveal: bool | None = None) -> MatchState:
+    show = match.phase == "complete" if reveal is None else reveal
+    hero = current_hero(match)
+    last = match.last_round
     return MatchState(
         id=match.id,
         phase=match.phase,  # type: ignore[arg-type]
         roundIndex=match.index,
         packSize=PACK_SIZE,
         teamCap=TEAM_CAP,
-        currentHero=current_hero(match),
-        players=public_players(match),
-        lastRound=match.last_round,
+        ratingsRevealed=show,
+        currentHero=public_character(hero, show) if hero else None,
+        players=public_players(match, reveal=show),
+        lastRound=(
+            RoundReveal(
+                hero=public_character(
+                    Character(
+                        id=last.hero.id,
+                        name=last.hero.name,
+                        alias=last.hero.alias,
+                        continuity=last.hero.continuity,
+                        power=last.hero.power or 1,
+                        tier=last.hero.tier or "hero",
+                        abilities=last.hero.abilities,
+                        blurb=last.hero.blurb,
+                        imageUrl=last.hero.imageUrl,
+                    ),
+                    show,
+                ),
+                bids=last.bids,
+                winner=last.winner,
+                method=last.method,
+                paid=last.paid,
+                tossWinner=last.tossWinner,
+                assignedTo=last.assignedTo,
+            )
+            if last
+            else None
+        ),
         tossWinner=match.toss_winner,
         tossReason=match.toss_reason,
     )
@@ -132,7 +170,7 @@ def _sync_phase(match: Match) -> None:
         match.phase = "complete"
         return
     if any(roster_full(match, pid) for pid in PLAYERS):
-        match.phase = "auto_fill"
+        match.phase = "roster_fill"
     else:
         match.phase = "bidding"
 
@@ -144,15 +182,25 @@ def _award(match: Match, winner: PlayerId, hero: Character, paid: int, method: s
     if paid > player.cash:
         raise GameError("Winner cannot afford the winning bid")
     player.cash -= paid
-    player.team.append(DraftedHero(character=hero, paid=paid, method=method))
+    player.team.append(
+        DraftedHero(character=public_character(hero, reveal=True), paid=paid, method=method)
+    )
 
 
-def _advance(match: Match) -> None:
-    match.index += 1
+def _hold_reveal(match: Match) -> None:
     match.bids = {"p1": None, "p2": None}
     match.toss_winner = None
     match.toss_reason = None
+    match.phase = "reveal"
+
+
+def continue_round(match: Match) -> Match:
+    if match.phase != "reveal":
+        raise GameError("This round is waiting on a champion, not a continue")
+    match.index += 1
+    match.last_round = match.last_round
     _sync_phase(match)
+    return match
 
 
 def place_bid(match: Match, player: PlayerId, amount: int) -> Match:
@@ -161,7 +209,7 @@ def place_bid(match: Match, player: PlayerId, amount: int) -> Match:
     if player not in PLAYERS:
         raise GameError("Unknown player")
     if roster_full(match, "p1") or roster_full(match, "p2"):
-        raise GameError("A roster is already full. Remaining heroes assign automatically.")
+        raise GameError("A roster is already full. Assign the remaining heroes by hand.")
     cash = match.players[player].cash
     if amount < 0 or amount > 100:
         raise GameError("Bid must be between $0 and $100")
@@ -185,7 +233,7 @@ def place_bid(match: Match, player: PlayerId, amount: int) -> Match:
         match.toss_reason = "both_pass"
         match.phase = "awaiting_choice"
         match.last_round = RoundReveal(
-            hero=hero,
+            hero=public_character(hero, reveal=True),
             bids={"p1": 0, "p2": 0},
             winner=None,
             method="both_pass",
@@ -212,7 +260,7 @@ def place_bid(match: Match, player: PlayerId, amount: int) -> Match:
 
     _award(match, winner, hero, paid, method)
     match.last_round = RoundReveal(
-        hero=hero,
+        hero=public_character(hero, reveal=True),
         bids={"p1": bid1, "p2": bid2},
         winner=winner,
         method=method,
@@ -220,7 +268,7 @@ def place_bid(match: Match, player: PlayerId, amount: int) -> Match:
         tossWinner=toss_winner,
         assignedTo=winner,
     )
-    _advance(match)
+    _hold_reveal(match)
     return match
 
 
@@ -236,7 +284,7 @@ def resolve_choice(match: Match, player: PlayerId, action: ChoiceAction) -> Matc
     method = "toss_take" if action == "take" else "toss_assign"
     _award(match, receiver, hero, 0, method)
     match.last_round = RoundReveal(
-        hero=hero,
+        hero=public_character(hero, reveal=True),
         bids={"p1": 0, "p2": 0},
         winner=receiver,
         method=method,
@@ -244,25 +292,40 @@ def resolve_choice(match: Match, player: PlayerId, action: ChoiceAction) -> Matc
         tossWinner=player,
         assignedTo=receiver,
     )
-    _advance(match)
+    _hold_reveal(match)
     return match
 
 
-def autofill(match: Match) -> Match:
-    if match.phase != "auto_fill":
-        raise GameError("No automatic assignment is pending")
+def assign_remaining(match: Match) -> Match:
+    if match.phase != "roster_fill":
+        raise GameError("No remaining-card assignment is waiting")
     receiver = open_receiver(match)
     if receiver is None:
         raise GameError("Both rosters still have room")
     hero = match.pack[match.index]
     _award(match, receiver, hero, 0, "roster_full")
     match.last_round = RoundReveal(
-        hero=hero,
+        hero=public_character(hero, reveal=True),
         bids={"p1": 0, "p2": 0},
         winner=receiver,
         method="roster_full",
         paid=0,
         assignedTo=receiver,
     )
-    _advance(match)
+    _hold_reveal(match)
     return match
+
+
+def new_match(match_id: str, player1: str, player2: str) -> Match:
+    return Match(
+        id=match_id,
+        players={
+            "p1": Player(id="p1", name=player1.strip()),
+            "p2": Player(id="p2", name=player2.strip()),
+        },
+        pack=draw_balanced_pack(),
+    )
+
+
+def new_match_id() -> str:
+    return uuid.uuid4().hex[:10]

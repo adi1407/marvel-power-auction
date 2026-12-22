@@ -1,4 +1,4 @@
-import type { MatchState, PlayerId, Verdict } from "./types";
+import type { PlayerId, RoomAuth, RoomMode, RoomState, SeatRole, Verdict } from "./types";
 
 const API = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
 
@@ -24,37 +24,75 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   return response.json() as Promise<T>;
 }
 
-export function createMatch(player1: string, player2: string) {
-  return request<MatchState>("/matches", {
+export function seatKey(code: string) {
+  return `mav-seat-${code.toUpperCase()}`;
+}
+
+export function saveSeat(code: string, token: string) {
+  const key = seatKey(code);
+  sessionStorage.setItem(key, token);
+  localStorage.setItem(key, token);
+}
+
+export function readSeat(code: string) {
+  const key = seatKey(code);
+  return sessionStorage.getItem(key) ?? localStorage.getItem(key);
+}
+
+export function createRoom(mode: RoomMode, player1: string, player2?: string) {
+  return request<RoomAuth>("/rooms", {
     method: "POST",
-    body: JSON.stringify({ player1, player2 }),
+    body: JSON.stringify({ mode, player1, player2 }),
   });
 }
 
-export function getMatch(id: string) {
-  return request<MatchState>(`/matches/${id}`);
-}
-
-export function placeBid(id: string, player: PlayerId, amount: number) {
-  return request<MatchState>(`/matches/${id}/bid`, {
+export function joinRoom(code: string, name: string, seat: SeatRole) {
+  return request<RoomAuth>(`/rooms/${code.toUpperCase()}/join`, {
     method: "POST",
-    body: JSON.stringify({ player, amount }),
+    body: JSON.stringify({ name, seat }),
   });
 }
 
-export function resolveChoice(id: string, player: PlayerId, action: "take" | "assign") {
-  return request<MatchState>(`/matches/${id}/choice`, {
+export function getRoom(code: string, token?: string | null) {
+  const query = token ? `?token=${encodeURIComponent(token)}` : "";
+  return request<RoomState>(`/rooms/${code.toUpperCase()}${query}`);
+}
+
+export function startRoom(code: string, token: string) {
+  return request<RoomState>(`/rooms/${code.toUpperCase()}/start`, {
     method: "POST",
-    body: JSON.stringify({ player, action }),
+    body: JSON.stringify({ token }),
   });
 }
 
-export function autofill(id: string) {
-  return request<MatchState>(`/matches/${id}/autofill`, {
+export function placeBid(code: string, token: string, amount: number, player?: PlayerId) {
+  return request<RoomState>(`/rooms/${code.toUpperCase()}/bid`, {
     method: "POST",
+    body: JSON.stringify({ token, amount, player }),
   });
 }
 
-export function getVerdict(id: string) {
-  return request<Verdict>(`/matches/${id}/verdict`);
+export function resolveChoice(code: string, token: string, action: "take" | "assign") {
+  return request<RoomState>(`/rooms/${code.toUpperCase()}/choice`, {
+    method: "POST",
+    body: JSON.stringify({ token, action }),
+  });
+}
+
+export function fillRemaining(code: string, token: string) {
+  return request<RoomState>(`/rooms/${code.toUpperCase()}/fill`, {
+    method: "POST",
+    body: JSON.stringify({ token }),
+  });
+}
+
+export function continueRound(code: string, token: string) {
+  return request<RoomState>(`/rooms/${code.toUpperCase()}/continue`, {
+    method: "POST",
+    body: JSON.stringify({ token }),
+  });
+}
+
+export function getVerdict(code: string) {
+  return request<Verdict>(`/rooms/${code.toUpperCase()}/verdict`);
 }

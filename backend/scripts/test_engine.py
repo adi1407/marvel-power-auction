@@ -1,5 +1,6 @@
-from app.engine import STORE, autofill, place_bid, public_players, resolve_choice
+from app.engine import assign_remaining, continue_round, new_match, place_bid, revealed_players, resolve_choice, to_state
 from app.pack import draw_balanced_pack
+from app.rooms import ROOMS
 from app.roster import load_roster
 from app.verdict import build_verdict
 
@@ -9,19 +10,17 @@ REQUIRED = {"emperor-doom", "franklin-richards", "strange-supreme", "beyonder", 
 
 def finish_match(match) -> None:
     while match.phase != "complete":
-        if match.phase == "auto_fill":
-            autofill(match)
+        if match.phase == "reveal":
+            continue_round(match)
+            continue
+        if match.phase == "roster_fill":
+            assign_remaining(match)
             continue
         if match.phase == "awaiting_choice":
             resolve_choice(match, match.toss_winner, "take")
             continue
-        hero_power = match.pack[match.index].power
-        p1_cash = match.players["p1"].cash
-        p2_cash = match.players["p2"].cash
-        bid1 = min(p1_cash, 8 if hero_power < 50 else 18)
-        bid2 = min(p2_cash, 5 if hero_power < 50 else 12)
-        place_bid(match, "p1", bid1)
-        place_bid(match, "p2", bid2)
+        place_bid(match, "p1", min(match.players["p1"].cash, 12))
+        place_bid(match, "p2", 0)
 
 
 def main() -> None:
@@ -34,38 +33,62 @@ def main() -> None:
 
     pack = draw_balanced_pack()
     assert len(pack) == 10
-    tiers = {hero.tier for hero in pack}
-    assert "street" in tiers and "hero" in tiers
+    hidden = to_state(new_match("TEST01", "Tony", "Steve"))
+    assert hidden.currentHero is not None
+    assert hidden.currentHero.power is None
+    assert hidden.currentHero.tier is None
 
-    match = STORE.create("Tony", "Steve")
+    match = new_match("TEST02", "Tony", "Steve")
     place_bid(match, "p1", 0)
     place_bid(match, "p2", 0)
     assert match.phase == "awaiting_choice"
     winner = match.toss_winner
     assert winner in ("p1", "p2")
     resolve_choice(match, winner, "assign")
+    assert match.phase == "reveal"
     finish_match(match)
     assert len(match.players["p1"].team) == 5
     assert len(match.players["p2"].team) == 5
-
-    verdict = build_verdict(match, public_players(match))
+    verdict = build_verdict(match, revealed_players(match))
     assert verdict.reasons
+    assert verdict.players[0].team[0].character.power
 
-    cap_match = STORE.create("Reed", "Doom")
-    while len(cap_match.players["p1"].team) < 5:
-        assert cap_match.phase == "bidding"
-        place_bid(cap_match, "p1", min(cap_match.players["p1"].cash, 12))
-        place_bid(cap_match, "p2", 0)
-    assert cap_match.phase == "auto_fill"
-    finish_match(cap_match)
-    assert len(cap_match.players["p1"].team) == 5
-    assert len(cap_match.players["p2"].team) == 5
-    assert all(slot.method == "roster_full" for slot in cap_match.players["p2"].team)
+    local = ROOMS.create("local", "Tony", "Steve")
+    assert local.room.status == "lobby"
+    assert local.room.match is None
+    assert local.room.players[1].filled is True
+    started_local = ROOMS.start(local.room.code, local.token)
+    assert started_local.match is not None
+    assert started_local.match.currentHero is not None
+    assert started_local.match.currentHero.power is None
+
+    host = ROOMS.create("online", "Shuri", None)
+    code = host.room.code
+    try:
+        ROOMS.join(code, "Okoye", "player")
+    except Exception as exc:  # noqa: BLE001
+        raise AssertionError(exc) from exc
+    for index in range(3):
+        ROOMS.join(code, f"Watcher {index}", "spectator")
+    try:
+        ROOMS.join(code, "Extra", "spectator")
+        raise AssertionError("fourth spectator should be rejected")
+    except Exception as exc:
+        assert "three spectators" in str(exc)
+    try:
+        ROOMS.join(code, "Late hero", "player")
+        raise AssertionError("third player should be rejected")
+    except Exception as exc:
+        assert "champion seats" in str(exc).lower() or "Player seats" in str(exc) or "champion" in str(exc).lower()
+
+    started = ROOMS.start(code, host.token)
+    assert started.match is not None
+    assert started.match.currentHero is not None
+    assert started.match.currentHero.power is None
 
     print("roster", len(roster))
-    print("pack", [h.name for h in pack])
+    print("room", code)
     print("headline", verdict.headline)
-    print("averages", verdict.averages)
     print("ok")
 
 

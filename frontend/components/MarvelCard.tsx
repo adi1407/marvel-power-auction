@@ -1,6 +1,5 @@
 "use client";
 
-import { useEffect, useState } from "react";
 import { HeroPortrait } from "@/components/HeroPortrait";
 import type { Character } from "@/lib/types";
 
@@ -10,32 +9,8 @@ type Props = {
   owner?: string;
   paid?: number;
   priority?: boolean;
-  animatePower?: boolean;
+  showRating?: boolean;
 };
-
-function useCountUp(target: number, enabled: boolean) {
-  const [value, setValue] = useState(enabled ? 0 : target);
-
-  useEffect(() => {
-    if (!enabled) {
-      setValue(target);
-      return;
-    }
-    setValue(0);
-    const started = performance.now();
-    const duration = 700;
-    let frame = 0;
-    const tick = (now: number) => {
-      const progress = Math.min(1, (now - started) / duration);
-      setValue(Math.round(target * progress));
-      if (progress < 1) frame = requestAnimationFrame(tick);
-    };
-    frame = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(frame);
-  }, [target, enabled]);
-
-  return value;
-}
 
 export function MarvelCard({
   hero,
@@ -43,13 +18,13 @@ export function MarvelCard({
   owner,
   paid,
   priority,
-  animatePower = false,
+  showRating = false,
 }: Props) {
-  const power = useCountUp(hero.power, animatePower && variant === "full");
   const mini = variant === "mini";
+  const tierClass = showRating && hero.tier ? `tier-${hero.tier}` : "tier-hidden";
 
   return (
-    <article className={`marvel-card tier-${hero.tier} ${mini ? "marvel-card-mini" : "marvel-card-full"}`}>
+    <article className={`marvel-card ${tierClass} ${mini ? "marvel-card-mini" : "marvel-card-full"}`}>
       <div className="marvel-card-foil" />
       <div className="marvel-card-inner">
         <header className="marvel-card-head">
@@ -58,16 +33,23 @@ export function MarvelCard({
             <h3 className="display marvel-card-name">{hero.name}</h3>
             {!mini ? <p className="marvel-card-alias">{hero.alias}</p> : null}
           </div>
-          <div className="marvel-card-power">
-            <span>PWR</span>
-            <strong className="display">{power}</strong>
-          </div>
+          {showRating && hero.power != null ? (
+            <div className="marvel-card-power">
+              <span>PWR</span>
+              <strong className="display">{hero.power}</strong>
+            </div>
+          ) : (
+            <div className="marvel-card-power">
+              <span>SEALED</span>
+              <strong className="display">?</strong>
+            </div>
+          )}
         </header>
 
         <div className="marvel-card-art">
           <HeroPortrait hero={hero} priority={priority} className="h-full w-full" />
-          <div className="marvel-card-art-fade" />
-          <span className="marvel-card-tier">{hero.tier}</span>
+          {!mini ? <div className="marvel-card-art-fade" /> : null}
+          {showRating && hero.tier ? <span className="marvel-card-tier">{hero.tier}</span> : null}
         </div>
 
         {!mini ? (
@@ -81,7 +63,8 @@ export function MarvelCard({
           </>
         ) : (
           <p className="marvel-card-mini-meta">
-            {hero.continuity} · {hero.power}
+            {hero.continuity}
+            {showRating && hero.power != null ? ` · ${hero.power}` : ""}
             {typeof paid === "number" ? ` · $${paid}` : ""}
           </p>
         )}

@@ -1,13 +1,15 @@
 export type PlayerId = "p1" | "p2";
-export type Phase = "bidding" | "awaiting_choice" | "auto_fill" | "complete";
+export type Phase = "lobby" | "bidding" | "awaiting_choice" | "roster_fill" | "reveal" | "complete";
+export type RoomMode = "local" | "online";
+export type SeatRole = "player" | "spectator";
 
 export type Character = {
   id: string;
   name: string;
   alias: string;
   continuity: "MCU" | "Comics" | string;
-  power: number;
-  tier: string;
+  power: number | null;
+  tier: string | null;
   abilities: string[];
   blurb: string;
   imageUrl: string;
@@ -43,11 +45,47 @@ export type MatchState = {
   roundIndex: number;
   packSize: number;
   teamCap: number;
+  ratingsRevealed: boolean;
   currentHero: Character | null;
   players: PublicPlayer[];
   lastRound: RoundReveal | null;
   tossWinner: PlayerId | null;
   tossReason: string | null;
+};
+
+export type SeatView = {
+  name: string;
+  role: SeatRole;
+  playerId?: PlayerId | null;
+  filled: boolean;
+};
+
+export type RoomViewer = {
+  role: SeatRole | null;
+  playerId: PlayerId | null;
+  name: string | null;
+  isHost: boolean;
+};
+
+export type RoomState = {
+  code: string;
+  mode: RoomMode;
+  status: "lobby" | "live" | "complete";
+  hostName: string;
+  playerSlots: number;
+  spectatorSlots: number;
+  players: SeatView[];
+  spectators: SeatView[];
+  viewer: RoomViewer;
+  match: MatchState | null;
+  sharePath: string;
+};
+
+export type RoomAuth = {
+  room: RoomState;
+  token: string;
+  role: SeatRole;
+  playerId: PlayerId | null;
 };
 
 export type Verdict = {

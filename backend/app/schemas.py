@@ -4,30 +4,54 @@ from typing import Literal
 
 from pydantic import BaseModel, Field
 
-from app.roster import Character
-
 PlayerId = Literal["p1", "p2"]
-Phase = Literal["bidding", "awaiting_choice", "auto_fill", "complete"]
+Phase = Literal["lobby", "bidding", "awaiting_choice", "roster_fill", "reveal", "complete"]
 ChoiceAction = Literal["take", "assign"]
+RoomMode = Literal["local", "online"]
+SeatRole = Literal["player", "spectator"]
+JoinSeat = Literal["player", "spectator"]
 
 
-class CreateMatchRequest(BaseModel):
+class CreateRoomRequest(BaseModel):
+    mode: RoomMode
     player1: str = Field(min_length=1, max_length=24)
-    player2: str = Field(min_length=1, max_length=24)
+    player2: str | None = Field(default=None, max_length=24)
+
+
+class JoinRoomRequest(BaseModel):
+    name: str = Field(min_length=1, max_length=24)
+    seat: JoinSeat = "player"
+
+
+class TokenRequest(BaseModel):
+    token: str = Field(min_length=8, max_length=64)
 
 
 class BidRequest(BaseModel):
-    player: PlayerId
+    token: str = Field(min_length=8, max_length=64)
     amount: int = Field(ge=0, le=100)
+    player: PlayerId | None = None
 
 
 class ChoiceRequest(BaseModel):
-    player: PlayerId
+    token: str = Field(min_length=8, max_length=64)
     action: ChoiceAction
 
 
+class PublicCharacter(BaseModel):
+    id: str
+    name: str
+    alias: str
+    continuity: str
+    power: int | None = None
+    tier: str | None = None
+    abilities: list[str]
+    blurb: str
+    imageUrl: str
+
+
 class DraftedHero(BaseModel):
-    character: Character
+    character: PublicCharacter
     paid: int
     method: str
 
@@ -41,7 +65,7 @@ class PublicPlayer(BaseModel):
 
 
 class RoundReveal(BaseModel):
-    hero: Character
+    hero: PublicCharacter
     bids: dict[str, int]
     winner: PlayerId | None
     method: str
@@ -56,11 +80,47 @@ class MatchState(BaseModel):
     roundIndex: int
     packSize: int
     teamCap: int = 5
-    currentHero: Character | None
+    ratingsRevealed: bool = False
+    currentHero: PublicCharacter | None
     players: list[PublicPlayer]
     lastRound: RoundReveal | None = None
     tossWinner: PlayerId | None = None
     tossReason: str | None = None
+
+
+class SeatView(BaseModel):
+    name: str
+    role: SeatRole
+    playerId: PlayerId | None = None
+    filled: bool = True
+
+
+class RoomViewer(BaseModel):
+    role: SeatRole | None = None
+    playerId: PlayerId | None = None
+    name: str | None = None
+    isHost: bool = False
+
+
+class RoomState(BaseModel):
+    code: str
+    mode: RoomMode
+    status: Literal["lobby", "live", "complete"]
+    hostName: str
+    playerSlots: int = 2
+    spectatorSlots: int = 3
+    players: list[SeatView]
+    spectators: list[SeatView]
+    viewer: RoomViewer
+    match: MatchState | None = None
+    sharePath: str
+
+
+class RoomAuthResponse(BaseModel):
+    room: RoomState
+    token: str
+    role: SeatRole
+    playerId: PlayerId | None = None
 
 
 class VerdictResponse(BaseModel):

@@ -136,7 +136,7 @@ body::before {
 }
 
 .marvel-card-mini {
-  width: 118px;
+  width: 132px;
   border-radius: 14px;
 }
 
@@ -248,15 +248,16 @@ body::before {
 
 .marvel-card-art {
   position: relative;
-  height: 188px;
+  height: 248px;
   margin: 0 10px;
   overflow: hidden;
   border-radius: 12px;
   border: 1px solid rgba(255, 255, 255, 0.08);
+  background: #12090c;
 }
 
 .marvel-card-mini .marvel-card-art {
-  height: 92px;
+  height: 148px;
   margin: 0 7px;
   border-radius: 8px;
 }
@@ -265,8 +266,8 @@ body::before {
   pointer-events: none;
   position: absolute;
   inset: auto 0 0;
-  height: 42%;
-  background: linear-gradient(transparent, rgba(8, 4, 6, 0.88));
+  height: 18%;
+  background: linear-gradient(transparent, rgba(8, 4, 6, 0.28));
 }
 
 .marvel-card-tier {
@@ -345,6 +346,10 @@ body::before {
 
 .tier-cosmic {
   --foil: linear-gradient(135deg, #9af0ff, #7a5cff 28%, #ff4fd8 58%, #f0c14b 82%, #9af0ff);
+}
+
+.tier-hidden {
+  --foil: linear-gradient(135deg, #f0c14b, #7a1d16 42%, #f6efe2 70%, #3a1010);
 }
 
 .slam-flash {

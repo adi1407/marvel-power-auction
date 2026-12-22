@@ -2,12 +2,24 @@ from __future__ import annotations
 
 import os
 
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Query
+
 from fastapi.middleware.cors import CORSMiddleware
 
-from app.engine import STORE, GameError, autofill, place_bid, public_players, resolve_choice, to_state
+from app.engine import GameError, public_character, revealed_players
+from app.rooms import ROOMS
 from app.roster import load_roster
-from app.schemas import BidRequest, ChoiceRequest, CreateMatchRequest, MatchState, VerdictResponse
+from app.schemas import (
+    BidRequest,
+    ChoiceRequest,
+    CreateRoomRequest,
+    JoinRoomRequest,
+    PublicCharacter,
+    RoomAuthResponse,
+    RoomState,
+    TokenRequest,
+    VerdictResponse,
+)
 from app.verdict import build_verdict
 
 app = FastAPI(title="Marvel Power Auction", version="1.0.0")
@@ -40,68 +52,92 @@ def health() -> dict[str, str]:
     return {"status": "ok"}
 
 
-@app.get("/characters")
-def characters():
-    return load_roster()
+@app.get("/characters", response_model=list[PublicCharacter])
+def characters() -> list[PublicCharacter]:
+    return [public_character(hero, reveal=False) for hero in load_roster()]
 
 
-@app.post("/matches", response_model=MatchState)
-def create_match(payload: CreateMatchRequest) -> MatchState:
-    if payload.player1.strip().lower() == payload.player2.strip().lower():
-        raise HTTPException(status_code=400, detail="Players need distinct names")
-    match = STORE.create(payload.player1, payload.player2)
-    return to_state(match)
-
-
-@app.get("/matches/{match_id}", response_model=MatchState)
-def get_match(match_id: str) -> MatchState:
+@app.post("/rooms", response_model=RoomAuthResponse)
+def create_room(payload: CreateRoomRequest) -> RoomAuthResponse:
     try:
-        return to_state(STORE.get(match_id))
+        return ROOMS.create(payload.mode, payload.player1, payload.player2)
     except GameError as exc:
         _raise(exc)
         raise
 
 
-@app.post("/matches/{match_id}/bid", response_model=MatchState)
-def bid(match_id: str, payload: BidRequest) -> MatchState:
+@app.post("/rooms/{code}/join", response_model=RoomAuthResponse)
+def join_room(code: str, payload: JoinRoomRequest) -> RoomAuthResponse:
     try:
-        match = STORE.get(match_id)
-        place_bid(match, payload.player, payload.amount)
-        return to_state(match)
+        return ROOMS.join(code, payload.name, payload.seat)
     except GameError as exc:
         _raise(exc)
         raise
 
 
-@app.post("/matches/{match_id}/choice", response_model=MatchState)
-def choice(match_id: str, payload: ChoiceRequest) -> MatchState:
+@app.get("/rooms/{code}", response_model=RoomState)
+def get_room(code: str, token: str | None = Query(default=None)) -> RoomState:
     try:
-        match = STORE.get(match_id)
-        resolve_choice(match, payload.player, payload.action)
-        return to_state(match)
+        room = ROOMS.get(code)
+        return ROOMS.view(room, token)
     except GameError as exc:
         _raise(exc)
         raise
 
 
-@app.post("/matches/{match_id}/autofill", response_model=MatchState)
-def auto_assign(match_id: str) -> MatchState:
+@app.post("/rooms/{code}/start", response_model=RoomState)
+def start_room(code: str, payload: TokenRequest) -> RoomState:
     try:
-        match = STORE.get(match_id)
-        autofill(match)
-        return to_state(match)
+        return ROOMS.start(code, payload.token)
     except GameError as exc:
         _raise(exc)
         raise
 
 
-@app.get("/matches/{match_id}/verdict", response_model=VerdictResponse)
-def verdict(match_id: str) -> VerdictResponse:
+@app.post("/rooms/{code}/bid", response_model=RoomState)
+def bid(code: str, payload: BidRequest) -> RoomState:
     try:
-        match = STORE.get(match_id)
+        return ROOMS.bid(code, payload.token, payload.amount, payload.player)
+    except GameError as exc:
+        _raise(exc)
+        raise
+
+
+@app.post("/rooms/{code}/choice", response_model=RoomState)
+def choice(code: str, payload: ChoiceRequest) -> RoomState:
+    try:
+        return ROOMS.choice(code, payload.token, payload.action)
+    except GameError as exc:
+        _raise(exc)
+        raise
+
+
+@app.post("/rooms/{code}/fill", response_model=RoomState)
+def fill(code: str, payload: TokenRequest) -> RoomState:
+    try:
+        return ROOMS.fill(code, payload.token)
+    except GameError as exc:
+        _raise(exc)
+        raise
+
+
+@app.post("/rooms/{code}/continue", response_model=RoomState)
+def continue_room(code: str, payload: TokenRequest) -> RoomState:
+    try:
+        return ROOMS.continue_round(code, payload.token)
+    except GameError as exc:
+        _raise(exc)
+        raise
+
+
+@app.get("/rooms/{code}/verdict", response_model=VerdictResponse)
+def verdict(code: str) -> VerdictResponse:
+    try:
+        room = ROOMS.get(code)
+        match = ROOMS.require_match(room)
     except GameError as exc:
         _raise(exc)
         raise
     if match.phase != "complete":
         raise HTTPException(status_code=400, detail="The draft is still in progress")
-    return build_verdict(match, public_players(match))
+    return build_verdict(match, revealed_players(match))
