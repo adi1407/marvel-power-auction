@@ -1078,5 +1078,125 @@
     ],
     "blurb": "A Sorcerer who swallowed monsters to save what he loved.",
     "imageUrl": "https://upload.wikimedia.org/wikipedia/en/4/4f/Doctor_Strange_Vol_4_2_Ross_Variant_Textless.jpg"
+  },
+  {
+    "id": "knull",
+    "name": "Knull",
+    "alias": "King in Black",
+    "continuity": "Comics",
+    "power": 90,
+    "tier": "cosmic",
+    "abilities": [
+      "Living abyss",
+      "Symbiote command",
+      "All-Black necrosword"
+    ],
+    "blurb": "The god who forged the dark that Venom wears.",
+    "imageUrl": "https://upload.wikimedia.org/wikipedia/en/c/c4/Knull.jpeg"
+  },
+  {
+    "id": "onslaught",
+    "name": "Onslaught",
+    "alias": "Psionic entity",
+    "continuity": "Comics",
+    "power": 89,
+    "tier": "cosmic",
+    "abilities": [
+      "Telepathy",
+      "Magnetism",
+      "Armor of rage"
+    ],
+    "blurb": "Xavier and Magneto's worst thoughts given a body.",
+    "imageUrl": "https://upload.wikimedia.org/wikipedia/en/7/7b/Onslaught_%28Marvel_Comics_character%29.png"
+  },
+  {
+    "id": "proteus",
+    "name": "Proteus",
+    "alias": "Kevin MacTaggert",
+    "continuity": "Comics",
+    "power": 87,
+    "tier": "cosmic",
+    "abilities": [
+      "Reality warping",
+      "Possession",
+      "Energy body"
+    ],
+    "blurb": "A mutant who treats the world like wet clay.",
+    "imageUrl": "https://upload.wikimedia.org/wikipedia/en/0/0e/Proteus_%28Marvel_Comics_character%29.png"
+  },
+  {
+    "id": "legion",
+    "name": "Legion",
+    "alias": "David Haller",
+    "continuity": "Comics",
+    "power": 86,
+    "tier": "cosmic",
+    "abilities": [
+      "Omega personalities",
+      "Telepathy",
+      "Time fracture"
+    ],
+    "blurb": "A thousand minds, and any one of them can break history.",
+    "imageUrl": "https://upload.wikimedia.org/wikipedia/en/b/b5/Legion_%28Marvel_Comics_character%29.png"
+  },
+  {
+    "id": "high-evolutionary",
+    "name": "High Evolutionary",
+    "alias": "Herbert Wyndham",
+    "continuity": "Comics",
+    "power": 85,
+    "tier": "cosmic",
+    "abilities": [
+      "Genetic mastery",
+      "Evolution ray",
+      "Cosmic science"
+    ],
+    "blurb": "He does not wait for nature. He rewrites the species.",
+    "imageUrl": "https://upload.wikimedia.org/wikipedia/en/a/a2/HighEvoAnniConquest.jpg"
+  },
+  {
+    "id": "mephisto",
+    "name": "Mephisto",
+    "alias": "Lord of lies",
+    "continuity": "Comics",
+    "power": 88,
+    "tier": "cosmic",
+    "abilities": [
+      "Hell lordship",
+      "Soul contracts",
+      "Illusion"
+    ],
+    "blurb": "He does not need to punch. He needs you to sign.",
+    "imageUrl": "https://upload.wikimedia.org/wikipedia/en/3/3e/Mephisto_%28Marvel_Comics_character%29.png"
+  },
+  {
+    "id": "korvac",
+    "name": "Korvac",
+    "alias": "Michael",
+    "continuity": "Comics",
+    "power": 90,
+    "tier": "cosmic",
+    "abilities": [
+      "Power Cosmic siphon",
+      "Energy form",
+      "Godhood bid"
+    ],
+    "blurb": "A man who drank the Power Cosmic and reached for godhood.",
+    "imageUrl": "https://upload.wikimedia.org/wikipedia/en/5/5a/KorvacSaga.jpg"
+  },
+  {
+    "id": "arishem",
+    "name": "Arishem",
+    "alias": "The Judge",
+    "continuity": "MCU",
+    "power": 88,
+    "tier": "cosmic",
+    "abilities": [
+      "Celestial scale",
+      "World judgment",
+      "Cosmic energy"
+    ],
+    "blurb": "A Celestial whose verdict can hatch or end a planet.",
+    "imageUrl": "https://upload.wikimedia.org/wikipedia/en/b/b0/Celestials.jpg"
   }
 ]
