@@ -28,7 +28,7 @@ export default function Home() {
           Start the draft
         </Link>
         <Link href="/join" className="btn-ghost rounded-full px-7 py-3 text-lg uppercase tracking-[0.18em]">
-          Join a room
+          Join with invite
         </Link>
         <a href="#rules" className="btn-ghost rounded-full px-7 py-3 text-lg uppercase tracking-[0.18em]">
           How it plays

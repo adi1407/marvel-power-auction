@@ -200,7 +200,7 @@ class RoomStore:
             spectators=spectators,
             viewer=viewer,
             match=match_state,
-            sharePath=f"/room/{room.code}",
+            sharePath=f"/join?code={room.code}",
         )
 
 

@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { FormEvent, useState } from "react";
 import { createRoom, saveSeat } from "@/lib/api";
+import { invitePath } from "@/lib/roomCode";
 
 export default function PlayPage() {
   const router = useRouter();
@@ -34,6 +35,11 @@ export default function PlayPage() {
     try {
       const created = await createRoom("online", host);
       saveSeat(created.room.code, created.token);
+      try {
+        await navigator.clipboard.writeText(`${window.location.origin}${invitePath(created.room.code)}`);
+      } catch {
+        // The lobby copies the invite link again if the browser blocks this write.
+      }
       router.push(`/room/${created.room.code}`);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not create the room");

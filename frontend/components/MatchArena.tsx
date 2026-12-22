@@ -319,7 +319,7 @@ export function MatchArena({ roomCode }: { roomCode: string }) {
           Back to hall
         </Link>
         <h1 className="display text-6xl text-white">Room lobby</h1>
-        <ShareRoom code={room.code} />
+        <ShareRoom code={room.code} autoCopy={Boolean(viewer?.isHost)} />
         <section className="panel rounded-3xl p-6">
           <p className="text-xs uppercase tracking-[0.22em] text-[#b7aa96]">Champions</p>
           <ul className="mt-3 space-y-2 text-lg text-white">
@@ -336,7 +336,7 @@ export function MatchArena({ roomCode }: { roomCode: string }) {
             {room.spectators.length ? room.spectators.map((seat) => seat.name).join(", ") : "No spectators yet."}
           </p>
           <p className="mt-5 text-sm text-[#d8cbb6]">
-            Share the code so the other champion and up to three spectators can join from any device.
+            Send the invite link. The room code fills in automatically when the other champion or a spectator opens it.
           </p>
           {viewer?.isHost ? (
             <button

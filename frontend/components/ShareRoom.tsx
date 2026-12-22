@@ -1,6 +1,7 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { invitePath } from "@/lib/roomCode";
 
 async function writeClipboard(value: string) {
   if (navigator.clipboard?.writeText) {
@@ -23,19 +24,36 @@ async function writeClipboard(value: string) {
   document.body.removeChild(field);
 }
 
-export function ShareRoom({ code }: { code: string }) {
+export function ShareRoom({ code, autoCopy = false }: { code: string; autoCopy?: boolean }) {
   const [copied, setCopied] = useState(false);
   const [shareNote, setShareNote] = useState("");
-  const path = `/join?code=${code}`;
+  const path = invitePath(code);
 
-  function markCopied() {
+  function markCopied(note = "") {
     setCopied(true);
-    setShareNote("");
+    setShareNote(note);
     window.setTimeout(() => setCopied(false), 1600);
   }
 
+  function inviteUrl() {
+    return `${window.location.origin}${path}`;
+  }
+
+  useEffect(() => {
+    if (!autoCopy) return;
+    const url = `${window.location.origin}${invitePath(code)}`;
+    writeClipboard(url)
+      .then(() => {
+        setCopied(true);
+        setShareNote("Invite link copied. The other player can open it and the room code fills in.");
+      })
+      .catch(() => {
+        setShareNote("Share the invite link so the room code fills in automatically.");
+      });
+  }, [autoCopy, code]);
+
   async function share() {
-    const url = `${window.location.origin}${path}`;
+    const url = inviteUrl();
     const text = `Join my Marvel Power Auction room with code ${code}`;
     if (navigator.share) {
       try {
@@ -46,10 +64,10 @@ export function ShareRoom({ code }: { code: string }) {
       }
     }
     try {
-      await writeClipboard(`${text} ${url}`);
-      markCopied();
+      await writeClipboard(url);
+      markCopied("Invite link copied. The room code fills in when they open it.");
     } catch {
-      setShareNote("Copy the room code and send it to the other players.");
+      setShareNote("Send the invite link so the room code fills in automatically.");
     }
   }
 
@@ -58,7 +76,16 @@ export function ShareRoom({ code }: { code: string }) {
       await writeClipboard(code);
       markCopied();
     } catch {
-      setShareNote("Copy the room code and send it to the other players.");
+      setShareNote("Send the invite link so the room code fills in automatically.");
+    }
+  }
+
+  async function copyInvite() {
+    try {
+      await writeClipboard(inviteUrl());
+      markCopied("Invite link copied. The room code fills in when they open it.");
+    } catch {
+      setShareNote("Send the invite link so the room code fills in automatically.");
     }
   }
 
@@ -66,12 +93,17 @@ export function ShareRoom({ code }: { code: string }) {
     <div className="panel flex flex-wrap items-center justify-between gap-3 rounded-3xl px-4 py-3">
       <div>
         <p className="text-[10px] uppercase tracking-[0.24em] text-[#b7aa96]">Room code</p>
-        <p className="display text-3xl tracking-[0.28em] text-[#f0c14b]">{code}</p>
+        <button onClick={copyCode} className="display text-left text-3xl tracking-[0.28em] text-[#f0c14b]">
+          {code}
+        </button>
+        <button onClick={copyInvite} className="mt-1 block max-w-full truncate text-left text-xs text-[#d8cbb6]">
+          {path}
+        </button>
         {shareNote ? <p className="mt-1 text-xs text-[#d8cbb6]">{shareNote}</p> : null}
       </div>
       <div className="flex flex-wrap gap-2">
-        <button onClick={copyCode} className="btn-ghost rounded-full px-4 py-2 text-sm uppercase tracking-[0.14em]">
-          {copied ? "Copied" : "Copy code"}
+        <button onClick={copyInvite} className="btn-ghost rounded-full px-4 py-2 text-sm uppercase tracking-[0.14em]">
+          {copied ? "Copied" : "Copy invite"}
         </button>
         <button onClick={share} className="btn-primary rounded-full px-4 py-2 text-sm uppercase tracking-[0.14em]">
           Share room
