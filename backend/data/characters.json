@@ -1438,5 +1438,125 @@
     ],
     "blurb": "A red tide with a smile.",
     "imageUrl": "https://upload.wikimedia.org/wikipedia/en/8/87/Carnage_%28Marvel_Comics_character%29.png"
+  },
+  {
+    "id": "colossus",
+    "name": "Colossus",
+    "alias": "Piotr Rasputin",
+    "continuity": "Comics",
+    "power": 58,
+    "tier": "hero",
+    "abilities": [
+      "Organic steel",
+      "Super strength",
+      "Durability"
+    ],
+    "blurb": "A gentle giant plated in living metal.",
+    "imageUrl": "https://upload.wikimedia.org/wikipedia/en/2/26/Colossus-AvX_Consequences.jpg"
+  },
+  {
+    "id": "venom",
+    "name": "Venom",
+    "alias": "Eddie Brock",
+    "continuity": "Comics",
+    "power": 55,
+    "tier": "hero",
+    "abilities": [
+      "Symbiote strength",
+      "Tendrils",
+      "Camouflage"
+    ],
+    "blurb": "We are Venom, and the street remembers.",
+    "imageUrl": "https://upload.wikimedia.org/wikipedia/en/b/b0/Venom_%28Marvel_Comics_character%29.png"
+  },
+  {
+    "id": "quicksilver",
+    "name": "Quicksilver",
+    "alias": "Pietro Maximoff",
+    "continuity": "MCU",
+    "power": 54,
+    "tier": "hero",
+    "abilities": [
+      "Super speed",
+      "Reflexes",
+      "Hit and run"
+    ],
+    "blurb": "The fight is over before most people see it start.",
+    "imageUrl": "https://upload.wikimedia.org/wikipedia/en/2/28/Quicksilver_%28Marvel_Comics%29.png"
+  },
+  {
+    "id": "gambit",
+    "name": "Gambit",
+    "alias": "Remy LeBeau",
+    "continuity": "Comics",
+    "power": 52,
+    "tier": "hero",
+    "abilities": [
+      "Kinetic cards",
+      "Staff fighting",
+      "Charm"
+    ],
+    "blurb": "A charged card is all the artillery he needs.",
+    "imageUrl": "https://upload.wikimedia.org/wikipedia/en/8/8c/Gambit_incarnations.png"
+  },
+  {
+    "id": "deadpool",
+    "name": "Deadpool",
+    "alias": "Wade Wilson",
+    "continuity": "Comics",
+    "power": 48,
+    "tier": "hero",
+    "abilities": [
+      "Healing factor",
+      "Weapons",
+      "Unpredictability"
+    ],
+    "blurb": "He will not stay down, and he will not stay quiet.",
+    "imageUrl": "https://upload.wikimedia.org/wikipedia/en/c/ca/Deadpool.png"
+  },
+  {
+    "id": "iron-fist",
+    "name": "Iron Fist",
+    "alias": "Danny Rand",
+    "continuity": "MCU",
+    "power": 47,
+    "tier": "hero",
+    "abilities": [
+      "Chi punch",
+      "Martial arts",
+      "Focus"
+    ],
+    "blurb": "One focused strike, and the door is gone.",
+    "imageUrl": "https://upload.wikimedia.org/wikipedia/en/0/00/Iron_Fist_%28Danny_Rand%29.jpg"
+  },
+  {
+    "id": "green-goblin",
+    "name": "Green Goblin",
+    "alias": "Norman Osborn",
+    "continuity": "MCU",
+    "power": 46,
+    "tier": "hero",
+    "abilities": [
+      "Goblin serum",
+      "Glider",
+      "Pumpkin bombs"
+    ],
+    "blurb": "A genius who chose the mask.",
+    "imageUrl": "https://upload.wikimedia.org/wikipedia/en/3/35/Green_Goblin_Comic_Art_by_Miguel_Mercado.png"
+  },
+  {
+    "id": "luke-cage",
+    "name": "Luke Cage",
+    "alias": "Power Man",
+    "continuity": "MCU",
+    "power": 45,
+    "tier": "hero",
+    "abilities": [
+      "Unbreakable skin",
+      "Super strength",
+      "Street toughness"
+    ],
+    "blurb": "Bullets bounce. He does not.",
+    "imageUrl": "https://upload.wikimedia.org/wikipedia/en/f/f9/Luke_Cage_by_Stuart_Immonen.png"
   }
 ]
