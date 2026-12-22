@@ -598,5 +598,125 @@
     ],
     "blurb": "The strongest mind on Earth can end a fight before it starts.",
     "imageUrl": "https://upload.wikimedia.org/wikipedia/en/a/a8/Professor_X.png"
+  },
+  {
+    "id": "vision",
+    "name": "Vision",
+    "alias": "Mind Stone android",
+    "continuity": "MCU",
+    "power": 68,
+    "tier": "elite",
+    "abilities": [
+      "Density control",
+      "Solar gem",
+      "Flight"
+    ],
+    "blurb": "A synthetic being who can phase through steel and fire like a star.",
+    "imageUrl": "https://upload.wikimedia.org/wikipedia/en/3/3d/Vision_%28Marvel_Comics%29.png"
+  },
+  {
+    "id": "namor",
+    "name": "Namor",
+    "alias": "The Sub-Mariner",
+    "continuity": "Comics",
+    "power": 68,
+    "tier": "elite",
+    "abilities": [
+      "Aquatic supremacy",
+      "Flight",
+      "Super strength"
+    ],
+    "blurb": "King of Atlantis, equally dangerous in sea or sky.",
+    "imageUrl": "https://upload.wikimedia.org/wikipedia/commons/3/32/Namor_(48853108093).jpg"
+  },
+  {
+    "id": "storm",
+    "name": "Storm",
+    "alias": "Ororo Munroe",
+    "continuity": "Comics",
+    "power": 70,
+    "tier": "elite",
+    "abilities": [
+      "Weather control",
+      "Flight",
+      "Lightning"
+    ],
+    "blurb": "She does not fight the sky. She is the sky.",
+    "imageUrl": "https://upload.wikimedia.org/wikipedia/en/3/34/Storm_%28Ororo_Munroe%29.png"
+  },
+  {
+    "id": "jean-grey",
+    "name": "Jean Grey",
+    "alias": "Marvel Girl",
+    "continuity": "Comics",
+    "power": 70,
+    "tier": "elite",
+    "abilities": [
+      "Telepathy",
+      "Telekinesis",
+      "Psionic force"
+    ],
+    "blurb": "Omega-level potential even before the Phoenix answers.",
+    "imageUrl": "https://upload.wikimedia.org/wikipedia/en/8/8c/Jean_Grey_%28Modern%29.webp"
+  },
+  {
+    "id": "ultron",
+    "name": "Ultron",
+    "alias": "Machine intelligence",
+    "continuity": "MCU",
+    "power": 71,
+    "tier": "elite",
+    "abilities": [
+      "Robot army",
+      "Adaptive AI",
+      "Energy blasts"
+    ],
+    "blurb": "A mind that can inhabit any chassis and never truly dies.",
+    "imageUrl": "https://upload.wikimedia.org/wikipedia/en/7/74/Ultron_%28Marvel_Comics_character%29.png"
+  },
+  {
+    "id": "ghost-rider",
+    "name": "Ghost Rider",
+    "alias": "Spirit of Vengeance",
+    "continuity": "Comics",
+    "power": 72,
+    "tier": "elite",
+    "abilities": [
+      "Hellfire",
+      "Penance Stare",
+      "Hell cycle"
+    ],
+    "blurb": "Judgment on two wheels, burning the guilty from the inside.",
+    "imageUrl": "https://upload.wikimedia.org/wikipedia/en/1/1f/GhostRiderCVR001b.jpg"
+  },
+  {
+    "id": "iceman",
+    "name": "Iceman",
+    "alias": "Bobby Drake",
+    "continuity": "Comics",
+    "power": 73,
+    "tier": "elite",
+    "abilities": [
+      "Omega ice",
+      "Moisture control",
+      "Cryokinesis"
+    ],
+    "blurb": "An Omega mutant who can freeze armies at the molecular level.",
+    "imageUrl": "https://upload.wikimedia.org/wikipedia/en/0/03/Iceman.png"
+  },
+  {
+    "id": "magneto",
+    "name": "Magneto",
+    "alias": "Master of Magnetism",
+    "continuity": "Comics",
+    "power": 74,
+    "tier": "elite",
+    "abilities": [
+      "Magnetism",
+      "Metal control",
+      "Force fields"
+    ],
+    "blurb": "Entire cities become weapons when the magnetic field obeys him.",
+    "imageUrl": "https://upload.wikimedia.org/wikipedia/en/e/e9/Magneto_%28Marvel_Comics_character%29.jpg"
   }
 ]
