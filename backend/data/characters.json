@@ -1,0 +1,122 @@
+[
+  {
+    "id": "nick-fury",
+    "name": "Nick Fury",
+    "alias": "Director of S.H.I.E.L.D.",
+    "continuity": "MCU",
+    "power": 18,
+    "tier": "street",
+    "abilities": [
+      "Espionage",
+      "Tactics",
+      "Leadership"
+    ],
+    "blurb": "A master spy whose greatest weapon is the team he assembles.",
+    "imageUrl": "https://upload.wikimedia.org/wikipedia/en/7/71/Nick_Fury_I.png"
+  },
+  {
+    "id": "kate-bishop",
+    "name": "Kate Bishop",
+    "alias": "Hawkeye",
+    "continuity": "MCU",
+    "power": 20,
+    "tier": "street",
+    "abilities": [
+      "Archery",
+      "Hand-to-hand",
+      "Investigation"
+    ],
+    "blurb": "A sharp-eyed archer who fights with nerve more than super-strength.",
+    "imageUrl": "https://upload.wikimedia.org/wikipedia/en/1/1f/Hawkeye_%28Kate_Bishop%29.png"
+  },
+  {
+    "id": "hawkeye",
+    "name": "Hawkeye",
+    "alias": "Clint Barton",
+    "continuity": "MCU",
+    "power": 22,
+    "tier": "street",
+    "abilities": [
+      "Master archery",
+      "Precision",
+      "Fieldcraft"
+    ],
+    "blurb": "Never misses. Still mortal in a room full of gods.",
+    "imageUrl": "https://upload.wikimedia.org/wikipedia/en/1/1b/Hawkeye_%28circa_2022%29.webp"
+  },
+  {
+    "id": "yelena",
+    "name": "Yelena Belova",
+    "alias": "Black Widow",
+    "continuity": "MCU",
+    "power": 23,
+    "tier": "street",
+    "abilities": [
+      "Assassin training",
+      "Gadgets",
+      "Infiltration"
+    ],
+    "blurb": "A Red Room graduate with lethal close-quarters skill.",
+    "imageUrl": "https://upload.wikimedia.org/wikipedia/en/e/e2/Comic_Still_of_Yelena_Belova_as_the_Super-Adaptoid.png"
+  },
+  {
+    "id": "black-widow",
+    "name": "Black Widow",
+    "alias": "Natasha Romanoff",
+    "continuity": "MCU",
+    "power": 24,
+    "tier": "street",
+    "abilities": [
+      "Martial arts",
+      "Espionage",
+      "Widow's Bite"
+    ],
+    "blurb": "Peak human skill, zero mercy, and a lifetime of covert wars.",
+    "imageUrl": "https://upload.wikimedia.org/wikipedia/en/3/37/Natasha_Romanova_incarnations.jpg"
+  },
+  {
+    "id": "okoye",
+    "name": "Okoye",
+    "alias": "General of the Dora Milaje",
+    "continuity": "MCU",
+    "power": 26,
+    "tier": "street",
+    "abilities": [
+      "Spear combat",
+      "Discipline",
+      "Royal guard tactics"
+    ],
+    "blurb": "Wakanda's finest spear, unbreakable in loyalty and form.",
+    "imageUrl": "https://upload.wikimedia.org/wikipedia/commons/a/a2/New_York_Comic_Con_2018_-_Okoye_cosplay_(60484).jpg"
+  },
+  {
+    "id": "punisher",
+    "name": "Punisher",
+    "alias": "Frank Castle",
+    "continuity": "Comics",
+    "power": 27,
+    "tier": "street",
+    "abilities": [
+      "Firearms",
+      "Guerrilla war",
+      "Pain tolerance"
+    ],
+    "blurb": "A one-man war with no powers and no off switch.",
+    "imageUrl": "https://upload.wikimedia.org/wikipedia/en/c/c8/Punisher_%28circa_2026%29.png"
+  },
+  {
+    "id": "falcon",
+    "name": "Falcon",
+    "alias": "Sam Wilson",
+    "continuity": "MCU",
+    "power": 28,
+    "tier": "street",
+    "abilities": [
+      "Flight suit",
+      "Aerial recon",
+      "Redwing"
+    ],
+    "blurb": "Air superiority and a soldier's heart, not cosmic firepower.",
+    "imageUrl": "https://upload.wikimedia.org/wikipedia/en/9/9e/Falcon_%28Samuel_Thomas_%22Sam%22_Wilson%29.png"
+  }
+]
