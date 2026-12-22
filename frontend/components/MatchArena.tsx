@@ -458,7 +458,7 @@ export function MatchArena({ roomCode }: { roomCode: string }) {
   function toggleRatings() {
     setRatingsHidden((hidden) => {
       const next = !hidden;
-      sessionStorage.setItem(ratingsHideKey(room.code), next ? "1" : "0");
+      sessionStorage.setItem(ratingsHideKey(roomCode), next ? "1" : "0");
       return next;
     });
   }
