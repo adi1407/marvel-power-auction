@@ -238,5 +238,125 @@
     ],
     "blurb": "A rogue with cosmic blood and a very human ceiling.",
     "imageUrl": "https://upload.wikimedia.org/wikipedia/en/1/15/ST1.PNG"
+  },
+  {
+    "id": "moon-knight",
+    "name": "Moon Knight",
+    "alias": "Marc Spector",
+    "continuity": "MCU",
+    "power": 39,
+    "tier": "hero",
+    "abilities": [
+      "Khonshu's suit",
+      "Healing",
+      "Multiple identities"
+    ],
+    "blurb": "A fist of vengeance whose power rises with the mission.",
+    "imageUrl": "https://upload.wikimedia.org/wikipedia/en/4/4a/Moon_Knight_%28Marc_Spector%29.png"
+  },
+  {
+    "id": "wasp",
+    "name": "Wasp",
+    "alias": "Hope van Dyne",
+    "continuity": "MCU",
+    "power": 40,
+    "tier": "hero",
+    "abilities": [
+      "Size change",
+      "Flight",
+      "Energy stings"
+    ],
+    "blurb": "Tiny scale, precise force, and Pym-particle control.",
+    "imageUrl": "https://upload.wikimedia.org/wikipedia/en/c/c0/AVEN071.jpg"
+  },
+  {
+    "id": "ms-marvel",
+    "name": "Ms. Marvel",
+    "alias": "Kamala Khan",
+    "continuity": "MCU",
+    "power": 40,
+    "tier": "hero",
+    "abilities": [
+      "Hard-light constructs",
+      "Elongation",
+      "Shapeshift"
+    ],
+    "blurb": "A rising hero whose imagination becomes armor.",
+    "imageUrl": "https://upload.wikimedia.org/wikipedia/en/8/8a/Generations_Ms._Marvel_%26_Ms._Marvel_Vol_1_1.png"
+  },
+  {
+    "id": "drax",
+    "name": "Drax",
+    "alias": "The Destroyer",
+    "continuity": "MCU",
+    "power": 41,
+    "tier": "hero",
+    "abilities": [
+      "Super strength",
+      "Knives",
+      "Durability"
+    ],
+    "blurb": "Built to hunt Titans, still bound by a brawler's toolkit.",
+    "imageUrl": "https://upload.wikimedia.org/wikipedia/en/0/02/Drax-cover.jpg"
+  },
+  {
+    "id": "beast",
+    "name": "Beast",
+    "alias": "Hank McCoy",
+    "continuity": "Comics",
+    "power": 42,
+    "tier": "hero",
+    "abilities": [
+      "Super strength",
+      "Agility",
+      "Genius intellect"
+    ],
+    "blurb": "A scientist who can also throw a Sentinel through a wall.",
+    "imageUrl": "https://upload.wikimedia.org/wikipedia/en/0/0b/Beast_%28Hank_McCoy_-_circa_2019%29.png"
+  },
+  {
+    "id": "ant-man",
+    "name": "Ant-Man",
+    "alias": "Scott Lang",
+    "continuity": "MCU",
+    "power": 42,
+    "tier": "hero",
+    "abilities": [
+      "Size change",
+      "Insect control",
+      "Quantum travel"
+    ],
+    "blurb": "The battlefield changes when the fighter can vanish or become a giant.",
+    "imageUrl": "https://upload.wikimedia.org/wikipedia/en/3/38/Ant-Man_%28Scott_Lang%29.jpg"
+  },
+  {
+    "id": "nebula",
+    "name": "Nebula",
+    "alias": "Luphomoid cyborg",
+    "continuity": "MCU",
+    "power": 43,
+    "tier": "hero",
+    "abilities": [
+      "Cybernetics",
+      "Assassin training",
+      "Regeneration"
+    ],
+    "blurb": "Rebuilt for war, dangerous in any corridor fight.",
+    "imageUrl": "https://upload.wikimedia.org/wikipedia/en/a/a9/Nebula_%28Marvel_Comics_character_-_circa_2020%29.jpg"
+  },
+  {
+    "id": "shang-chi",
+    "name": "Shang-Chi",
+    "alias": "Master of Kung Fu",
+    "continuity": "MCU",
+    "power": 44,
+    "tier": "hero",
+    "abilities": [
+      "Ten Rings",
+      "Martial arts",
+      "Chi focus"
+    ],
+    "blurb": "Technique amplified by ancient rings that hit like artillery.",
+    "imageUrl": "https://upload.wikimedia.org/wikipedia/en/6/62/Shang-Chi_Vol_1_%2C1.jpg"
   }
 ]
