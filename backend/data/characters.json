@@ -838,5 +838,125 @@
     ],
     "blurb": "Grief and chaos magic that can unmake a town or a timeline.",
     "imageUrl": "https://upload.wikimedia.org/wikipedia/en/e/ec/Scarlet_Witch_Various_incarnations_2021.jpg"
+  },
+  {
+    "id": "adam-warlock",
+    "name": "Adam Warlock",
+    "alias": "Him",
+    "continuity": "Comics",
+    "power": 85,
+    "tier": "cosmic",
+    "abilities": [
+      "Cosmic energy",
+      "Soul gem lore",
+      "Regeneration"
+    ],
+    "blurb": "A perfected being built to judge the fate of worlds.",
+    "imageUrl": "https://upload.wikimedia.org/wikipedia/en/f/fd/Guardians-17.jpg"
+  },
+  {
+    "id": "sentry",
+    "name": "Sentry",
+    "alias": "Robert Reynolds",
+    "continuity": "Comics",
+    "power": 86,
+    "tier": "cosmic",
+    "abilities": [
+      "Million exploding suns",
+      "Flight",
+      "Near immortality"
+    ],
+    "blurb": "Superman-scale power shadowed by the Void inside him.",
+    "imageUrl": "https://upload.wikimedia.org/wikipedia/en/5/57/Sentry_%28Robert_Reynolds%29.png"
+  },
+  {
+    "id": "ego",
+    "name": "Ego",
+    "alias": "The Living Planet",
+    "continuity": "MCU",
+    "power": 86,
+    "tier": "cosmic",
+    "abilities": [
+      "Planetary body",
+      "Celestial energy",
+      "Matter control"
+    ],
+    "blurb": "A world that thinks, hungers, and expands.",
+    "imageUrl": "https://upload.wikimedia.org/wikipedia/en/8/8c/Egoplanet.PNG"
+  },
+  {
+    "id": "odin",
+    "name": "Odin",
+    "alias": "All-Father",
+    "continuity": "Comics",
+    "power": 87,
+    "tier": "cosmic",
+    "abilities": [
+      "Odinforce",
+      "Asgardian rule",
+      "Ancient magic"
+    ],
+    "blurb": "The throne of Asgard backed by a force older than thunder.",
+    "imageUrl": "https://upload.wikimedia.org/wikipedia/en/5/5d/Odin_%28Marvel_Comics_character%29.png"
+  },
+  {
+    "id": "silver-surfer",
+    "name": "Silver Surfer",
+    "alias": "Norrin Radd",
+    "continuity": "Comics",
+    "power": 88,
+    "tier": "cosmic",
+    "abilities": [
+      "Power Cosmic",
+      "Faster-than-light flight",
+      "Matter transmutation"
+    ],
+    "blurb": "Galactus's herald, riding the Power Cosmic across stars.",
+    "imageUrl": "https://upload.wikimedia.org/wikipedia/en/3/34/Silver_Surfer.png"
+  },
+  {
+    "id": "dormammu",
+    "name": "Dormammu",
+    "alias": "Lord of the Dark Dimension",
+    "continuity": "MCU",
+    "power": 89,
+    "tier": "cosmic",
+    "abilities": [
+      "Dark Dimension rule",
+      "Immortality",
+      "Mystic domination"
+    ],
+    "blurb": "A tyrant outside time who bargains until worlds kneel.",
+    "imageUrl": "https://upload.wikimedia.org/wikipedia/en/8/80/Dormammu.png"
+  },
+  {
+    "id": "thanos-gauntlet",
+    "name": "Thanos",
+    "alias": "Infinity Gauntlet",
+    "continuity": "Comics",
+    "power": 91,
+    "tier": "cosmic",
+    "abilities": [
+      "Infinity Stones",
+      "Titan strength",
+      "Cosmic conquest"
+    ],
+    "blurb": "Six stones, one snap, and half of everything answers.",
+    "imageUrl": "https://upload.wikimedia.org/wikipedia/en/b/b7/Thanos_%28Infobox_image%29.png"
+  },
+  {
+    "id": "scarlet-witch-comics",
+    "name": "Scarlet Witch",
+    "alias": "House of M",
+    "continuity": "Comics",
+    "power": 93,
+    "tier": "cosmic",
+    "abilities": [
+      "Chaos magic",
+      "Reality warping",
+      "Mutant hex"
+    ],
+    "blurb": "No more mutants is not a spell. It is a rewrite of Earth.",
+    "imageUrl": "https://upload.wikimedia.org/wikipedia/en/e/ec/Scarlet_Witch_Various_incarnations_2021.jpg"
   }
 ]
