@@ -1198,5 +1198,125 @@
     ],
     "blurb": "A Celestial whose verdict can hatch or end a planet.",
     "imageUrl": "https://upload.wikimedia.org/wikipedia/en/b/b0/Celestials.jpg"
+  },
+  {
+    "id": "black-bolt",
+    "name": "Black Bolt",
+    "alias": "King of the Inhumans",
+    "continuity": "Comics",
+    "power": 79,
+    "tier": "elite",
+    "abilities": [
+      "Quasi-sonic voice",
+      "Electron control",
+      "Flight"
+    ],
+    "blurb": "A whisper from him can level a skyline.",
+    "imageUrl": "https://upload.wikimedia.org/wikipedia/en/4/4f/Black_Bolt_%28Blackagar_Boltagon%29.png"
+  },
+  {
+    "id": "blue-marvel",
+    "name": "Blue Marvel",
+    "alias": "Adam Brashear",
+    "continuity": "Comics",
+    "power": 81,
+    "tier": "elite",
+    "abilities": [
+      "Antimatter strength",
+      "Flight",
+      "Energy projection"
+    ],
+    "blurb": "A living reactor with a scientist's restraint.",
+    "imageUrl": "https://upload.wikimedia.org/wikipedia/en/6/65/Blue_Marvel_vs_King_Hyperion_drawn_by_M.C._Wyman_-_Age_of_Heroes_-3.jpg"
+  },
+  {
+    "id": "vulcan",
+    "name": "Vulcan",
+    "alias": "Gabriel Summers",
+    "continuity": "Comics",
+    "power": 80,
+    "tier": "elite",
+    "abilities": [
+      "Energy manipulation",
+      "Flight",
+      "Omega mutant"
+    ],
+    "blurb": "A Summers brother with a star going off in his chest.",
+    "imageUrl": "https://upload.wikimedia.org/wikipedia/en/b/bc/X-Men_-_Vulcan_Cover.jpg"
+  },
+  {
+    "id": "gladiator",
+    "name": "Gladiator",
+    "alias": "Kallark",
+    "continuity": "Comics",
+    "power": 82,
+    "tier": "elite",
+    "abilities": [
+      "Confidence-based power",
+      "Heat vision",
+      "Flight"
+    ],
+    "blurb": "The more he believes, the harder the universe hits back through him.",
+    "imageUrl": "https://upload.wikimedia.org/wikipedia/en/a/a1/Gladiator_%28Kallark%29.png"
+  },
+  {
+    "id": "wiccan",
+    "name": "Wiccan",
+    "alias": "Billy Kaplan",
+    "continuity": "Comics",
+    "power": 84,
+    "tier": "elite",
+    "abilities": [
+      "Reality magic",
+      "Lightning",
+      "Flight"
+    ],
+    "blurb": "A young mage whose spells rewrite the room.",
+    "imageUrl": "https://upload.wikimedia.org/wikipedia/en/b/b5/YA_Wiccan.png"
+  },
+  {
+    "id": "gorr",
+    "name": "Gorr",
+    "alias": "God Butcher",
+    "continuity": "MCU",
+    "power": 77,
+    "tier": "elite",
+    "abilities": [
+      "Necrosword",
+      "Shadow constructs",
+      "God hunt"
+    ],
+    "blurb": "A mortal who made a career of killing gods.",
+    "imageUrl": "https://upload.wikimedia.org/wikipedia/en/7/79/Gorr_the_god_butcher.jpg"
+  },
+  {
+    "id": "hercules",
+    "name": "Hercules",
+    "alias": "Prince of Power",
+    "continuity": "Comics",
+    "power": 72,
+    "tier": "elite",
+    "abilities": [
+      "Olympian strength",
+      "Durability",
+      "Immortal stamina"
+    ],
+    "blurb": "Old myth with a modern bar fight.",
+    "imageUrl": "https://upload.wikimedia.org/wikipedia/en/a/ab/Hercules_%28Marvel_Comics_character%29.png"
+  },
+  {
+    "id": "magik",
+    "name": "Magik",
+    "alias": "Illyana Rasputin",
+    "continuity": "Comics",
+    "power": 70,
+    "tier": "elite",
+    "abilities": [
+      "Soulsword",
+      "Limbo portals",
+      "Dark magic"
+    ],
+    "blurb": "A stepping disc, a soulsword, and no patience.",
+    "imageUrl": "https://upload.wikimedia.org/wikipedia/en/0/0c/Magik_%282025%29_issue_8_variant_cover.jpg"
   }
 ]
