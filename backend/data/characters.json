@@ -1558,5 +1558,80 @@
     ],
     "blurb": "Bullets bounce. He does not.",
     "imageUrl": "https://upload.wikimedia.org/wikipedia/en/f/f9/Luke_Cage_by_Stuart_Immonen.png"
+  },
+  {
+    "id": "killmonger",
+    "name": "Killmonger",
+    "alias": "Erik Stevens",
+    "continuity": "MCU",
+    "power": 44,
+    "tier": "hero",
+    "abilities": [
+      "Black ops skill",
+      "Tactics",
+      "Close combat"
+    ],
+    "blurb": "A challenger who learned war before he learned the throne.",
+    "imageUrl": "https://upload.wikimedia.org/wikipedia/en/e/e6/Black_Panther_Vol4_37.jpg"
+  },
+  {
+    "id": "doctor-octopus",
+    "name": "Doctor Octopus",
+    "alias": "Otto Octavius",
+    "continuity": "MCU",
+    "power": 42,
+    "tier": "hero",
+    "abilities": [
+      "Mechanical arms",
+      "Genius",
+      "Grapple"
+    ],
+    "blurb": "Four extra limbs and a mind that never clocks out.",
+    "imageUrl": "https://upload.wikimedia.org/wikipedia/en/d/d1/Doctor_Octopus_David_Baldeon_art.png"
+  },
+  {
+    "id": "shuri",
+    "name": "Shuri",
+    "alias": "Black Panther",
+    "continuity": "MCU",
+    "power": 41,
+    "tier": "hero",
+    "abilities": [
+      "Wakandan tech",
+      "Panther suit",
+      "Inventing"
+    ],
+    "blurb": "A princess who builds the future and then wears it.",
+    "imageUrl": "https://upload.wikimedia.org/wikipedia/en/2/2d/Shuri_as_Griot%2C_Black_Panther_%282018%29_Variant_Cover.jpg"
+  },
+  {
+    "id": "elektra",
+    "name": "Elektra",
+    "alias": "Elektra Natchios",
+    "continuity": "Comics",
+    "power": 34,
+    "tier": "street",
+    "abilities": [
+      "Sai",
+      "Assassination",
+      "Stealth"
+    ],
+    "blurb": "A whisper of red, then the fight is done.",
+    "imageUrl": "https://upload.wikimedia.org/wikipedia/en/a/af/Elektra_3.jpg"
+  },
+  {
+    "id": "kingpin",
+    "name": "Kingpin",
+    "alias": "Wilson Fisk",
+    "continuity": "Comics",
+    "power": 30,
+    "tier": "street",
+    "abilities": [
+      "Crime empire",
+      "Brute strength",
+      "Intimidation"
+    ],
+    "blurb": "No powers. Still the most dangerous man in the room.",
+    "imageUrl": "https://upload.wikimedia.org/wikipedia/en/5/54/Kingpin_%28Wilson_Grant_Fisk%29.png"
   }
 ]
