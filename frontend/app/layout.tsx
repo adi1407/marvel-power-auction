@@ -1,8 +1,12 @@
 import type { Metadata } from "next";
 import { Bebas_Neue, Oswald } from "next/font/google";
+import { GoogleTagManager } from "@next/third-parties/google";
 import { GhostPanel } from "@/components/GhostPanel";
 import { SiteHeader } from "@/components/SiteHeader";
 import "./globals.css";
+
+const gtmId =
+  process.env.NEXT_PUBLIC_GTM_ID?.trim() || "GTM-P33CJXHH";
 
 const bebas = Bebas_Neue({
   weight: "400",
@@ -24,7 +28,19 @@ export const metadata: Metadata = {
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang="en" className={`${bebas.variable} ${oswald.variable} h-full antialiased`}>
+      {gtmId ? <GoogleTagManager gtmId={gtmId} /> : null}
       <body className="min-h-full flex flex-col">
+        {gtmId ? (
+          <noscript>
+            <iframe
+              src={`https://www.googletagmanager.com/ns.html?id=${gtmId}`}
+              height="0"
+              width="0"
+              style={{ display: "none", visibility: "hidden" }}
+              title="Google Tag Manager"
+            />
+          </noscript>
+        ) : null}
         <SiteHeader />
         {children}
         <GhostPanel />

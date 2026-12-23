@@ -34,6 +34,8 @@ Open [http://localhost:3000](http://localhost:3000). The API defaults to `http:/
 
 Google sign-in needs `NEXT_PUBLIC_GOOGLE_CLIENT_ID` in `frontend/.env.local` and `GOOGLE_CLIENT_ID` on the API. Add `http://localhost:3000` as an authorized JavaScript origin. The ghost allowlist defaults to `GHOST_EMAILS=aditiya236choudhary@gmail.com`.
 
+Google Analytics loads through Google Tag Manager container `GTM-P33CJXHH`, which sends to the existing GA4 property. Override it with `NEXT_PUBLIC_GTM_ID` if needed.
+
 ## Deploy
 
 - Frontend: Vercel, root directory `frontend`, with `NEXT_PUBLIC_API_URL` set to the Render API URL.
