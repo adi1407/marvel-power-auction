@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
 import { Bebas_Neue, Oswald } from "next/font/google";
+import { GhostPanel } from "@/components/GhostPanel";
+import { SiteHeader } from "@/components/SiteHeader";
 import "./globals.css";
 
 const bebas = Bebas_Neue({
@@ -22,7 +24,11 @@ export const metadata: Metadata = {
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang="en" className={`${bebas.variable} ${oswald.variable} h-full antialiased`}>
-      <body className="min-h-full flex flex-col">{children}</body>
+      <body className="min-h-full flex flex-col">
+        <SiteHeader />
+        {children}
+        <GhostPanel />
+      </body>
     </html>
   );
 }

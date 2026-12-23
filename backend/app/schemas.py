@@ -44,6 +44,25 @@ class TossRequest(BaseModel):
     player: PlayerId | None = None
 
 
+class GoogleAuthRequest(BaseModel):
+    credential: str = Field(min_length=10)
+
+
+class GhostArmRequest(BaseModel):
+    token: str = Field(min_length=8, max_length=64)
+    ratings: bool = True
+    toss: bool = True
+    forms: bool = True
+
+
+class GhostSettingsRequest(BaseModel):
+    token: str = Field(min_length=8, max_length=64)
+    ratings: bool | None = None
+    toss: bool | None = None
+    forms: bool | None = None
+    armed: bool | None = None
+
+
 class PublicCharacter(BaseModel):
     id: str
     name: str
@@ -54,6 +73,9 @@ class PublicCharacter(BaseModel):
     abilities: list[str]
     blurb: str
     imageUrl: str
+    form: str | None = None
+    formSealed: bool = True
+    baseName: str | None = None
 
 
 class DraftedHero(BaseModel):
@@ -87,11 +109,13 @@ class MatchState(BaseModel):
     packSize: int
     teamCap: int = 5
     ratingsRevealed: bool = False
+    formsRevealed: bool = False
     currentHero: PublicCharacter | None
     players: list[PublicPlayer]
     lastRound: RoundReveal | None = None
     tossWinner: PlayerId | None = None
     tossReason: str | None = None
+    ghostCaller: PlayerId | None = None
 
 
 class SeatView(BaseModel):
@@ -106,6 +130,10 @@ class RoomViewer(BaseModel):
     playerId: PlayerId | None = None
     name: str | None = None
     isHost: bool = False
+    ghost: bool = False
+    ghostRatings: bool = False
+    ghostToss: bool = False
+    ghostForms: bool = False
 
 
 class RoomState(BaseModel):
@@ -127,6 +155,26 @@ class RoomAuthResponse(BaseModel):
     token: str
     role: SeatRole
     playerId: PlayerId | None = None
+
+
+class UserProfile(BaseModel):
+    id: str
+    email: str
+    name: str
+    picture: str | None = None
+    matches: int
+    wins: int
+    losses: int
+    draws: int
+    winRate: float
+    averagePower: float | None = None
+    rank: int | None = None
+    ghost: bool = False
+
+
+class AuthResponse(BaseModel):
+    token: str
+    user: UserProfile
 
 
 class VerdictResponse(BaseModel):

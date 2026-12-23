@@ -48,14 +48,14 @@ export default function PlayPage() {
   }
 
   return (
-    <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col px-5 py-12">
+    <main className="page-shell max-w-3xl">
       <Link href="/" className="text-sm uppercase tracking-[0.24em] text-[#f0c14b]">
         Back to hall
       </Link>
       <h1 className="display mt-4 text-6xl text-white">Enter the arena</h1>
       <p className="mt-3 text-[#d8cbb6]">
         Play on one screen, or open a room code for another device. Two champions draft. Up to three spectators can watch.
-        Card ratings stay sealed until the verdict.
+        Card ratings and hidden forms stay sealed until the verdict.
       </p>
 
       <form onSubmit={startLocal} className="panel mt-8 space-y-5 rounded-3xl p-6">

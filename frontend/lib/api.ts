@@ -1,4 +1,14 @@
-import type { PlayerId, RoomAuth, RoomMode, RoomState, SeatRole, Verdict } from "./types";
+import { authHeaders } from "./auth";
+import type {
+  AuthResponse,
+  PlayerId,
+  RoomAuth,
+  RoomMode,
+  RoomState,
+  SeatRole,
+  UserProfile,
+  Verdict,
+} from "./types";
 
 const API = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
 
@@ -7,6 +17,7 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
     ...init,
     headers: {
       "Content-Type": "application/json",
+      ...authHeaders(),
       ...(init?.headers ?? {}),
     },
     cache: "no-store",
@@ -37,6 +48,29 @@ export function saveSeat(code: string, token: string) {
 export function readSeat(code: string) {
   const key = seatKey(code);
   return sessionStorage.getItem(key) ?? localStorage.getItem(key);
+}
+
+export function loginGoogle(credential: string) {
+  return request<AuthResponse>("/auth/google", {
+    method: "POST",
+    body: JSON.stringify({ credential }),
+  });
+}
+
+export function logoutGoogle() {
+  return request<{ ok: boolean }>("/auth/logout", { method: "POST" });
+}
+
+export function getMe() {
+  return request<UserProfile>("/me");
+}
+
+export function getLeaderboard() {
+  return request<UserProfile[]>("/leaderboard");
+}
+
+export function getProfile(id: string) {
+  return request<UserProfile>(`/profiles/${encodeURIComponent(id)}`);
 }
 
 export function createRoom(mode: RoomMode, player1: string, player2?: string) {
@@ -102,4 +136,22 @@ export function continueRound(code: string, token: string) {
 
 export function getVerdict(code: string) {
   return request<Verdict>(`/rooms/${code.toUpperCase()}/verdict`);
+}
+
+export function armGhost(code: string, token: string, ratings: boolean, toss: boolean, forms: boolean) {
+  return request<RoomState>(`/rooms/${code.toUpperCase()}/ghost`, {
+    method: "POST",
+    body: JSON.stringify({ token, ratings, toss, forms }),
+  });
+}
+
+export function updateGhost(
+  code: string,
+  token: string,
+  settings: { ratings?: boolean; toss?: boolean; forms?: boolean; armed?: boolean },
+) {
+  return request<RoomState>(`/rooms/${code.toUpperCase()}/ghost-settings`, {
+    method: "POST",
+    body: JSON.stringify({ token, ...settings }),
+  });
 }

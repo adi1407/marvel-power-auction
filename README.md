@@ -32,6 +32,8 @@ npm run dev
 
 Open [http://localhost:3000](http://localhost:3000). The API defaults to `http://localhost:8000`.
 
+Google sign-in needs `NEXT_PUBLIC_GOOGLE_CLIENT_ID` in `frontend/.env.local` and `GOOGLE_CLIENT_ID` on the API. Add `http://localhost:3000` as an authorized JavaScript origin. The ghost allowlist defaults to `GHOST_EMAILS=aditiya236choudhary@gmail.com`.
+
 ## Deploy
 
 - Frontend: Vercel, root directory `frontend`, with `NEXT_PUBLIC_API_URL` set to the Render API URL.
@@ -45,6 +47,7 @@ Open [http://localhost:3000](http://localhost:3000). The API defaults to `http:/
 - Highest bid wins and pays. Equal bids use a coin toss.
 - If both pass, the toss winner takes the hero for free or assigns them to the rival.
 - Each team holds five heroes. After one roster is full, the remaining cards fly to the rival one by one.
-- Card power and tier stay hidden until the final verdict.
+- Card power, tier, and hidden forms stay sealed until the final verdict.
+- Sign in with Google to keep a profile, wins, and leaderboard rank.
 - Play on one device, or create a room code and share it. Two champions can join, plus up to three spectators.
 - Both teams finish with five heroes. The higher average power wins. Abstract supreme beings such as the One-Above-All are excluded from the roster.

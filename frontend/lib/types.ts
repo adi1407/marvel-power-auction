@@ -13,6 +13,9 @@ export type Character = {
   abilities: string[];
   blurb: string;
   imageUrl: string;
+  form?: string | null;
+  formSealed?: boolean;
+  baseName?: string | null;
 };
 
 export type DraftedHero = {
@@ -46,11 +49,13 @@ export type MatchState = {
   packSize: number;
   teamCap: number;
   ratingsRevealed: boolean;
+  formsRevealed?: boolean;
   currentHero: Character | null;
   players: PublicPlayer[];
   lastRound: RoundReveal | null;
   tossWinner: PlayerId | null;
   tossReason: string | null;
+  ghostCaller?: PlayerId | null;
 };
 
 export type SeatView = {
@@ -65,6 +70,10 @@ export type RoomViewer = {
   playerId: PlayerId | null;
   name: string | null;
   isHost: boolean;
+  ghost?: boolean;
+  ghostRatings?: boolean;
+  ghostToss?: boolean;
+  ghostForms?: boolean;
 };
 
 export type RoomState = {
@@ -98,4 +107,24 @@ export type Verdict = {
   headline: string;
   reasons: string[];
   players: PublicPlayer[];
+};
+
+export type UserProfile = {
+  id: string;
+  email: string;
+  name: string;
+  picture: string | null;
+  matches: number;
+  wins: number;
+  losses: number;
+  draws: number;
+  winRate: number;
+  averagePower: number | null;
+  rank: number | null;
+  ghost: boolean;
+};
+
+export type AuthResponse = {
+  token: string;
+  user: UserProfile;
 };

@@ -3,7 +3,7 @@ from __future__ import annotations
 import random
 from collections import defaultdict
 
-from app.roster import Character, load_roster
+from app.roster import Character, load_roster, materialize
 
 PACK_SIZE = 10
 TARGET_MIX = {"cosmic": 1, "elite": 3, "hero": 4, "street": 2}
@@ -17,6 +17,12 @@ def _by_tier(roster: list[Character]) -> dict[str, list[Character]]:
     for hero in roster:
         grouped[hero.tier].append(hero)
     return grouped
+
+
+def roll_form(hero: Character, rng: random.Random) -> Character:
+    if not hero.forms:
+        return hero
+    return materialize(hero, rng.choice(hero.forms))
 
 
 def _is_balanced(pack: list[Character]) -> bool:
@@ -38,7 +44,7 @@ def draw_balanced_pack(rng: random.Random | None = None) -> list[Character]:
             pack.extend(rng.sample(pool, count))
         if _is_balanced(pack):
             rng.shuffle(pack)
-            return pack
+            return [roll_form(hero, rng) for hero in pack]
 
     # Looser fallback still keeps a mixed draft.
     fallback: list[Character] = []
@@ -47,4 +53,4 @@ def draw_balanced_pack(rng: random.Random | None = None) -> list[Character]:
     fallback.extend(rng.sample(grouped["hero"], 4))
     fallback.extend(rng.sample(grouped["street"], 2))
     rng.shuffle(fallback)
-    return fallback
+    return [roll_form(hero, rng) for hero in fallback]

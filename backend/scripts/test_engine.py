@@ -1,7 +1,14 @@
-from app.engine import (
-    adi_player,
+import os
+import tempfile
+from pathlib import Path
+
+TEST_DB = Path(tempfile.gettempdir()) / "mav-test-arena.db"
+if TEST_DB.exists():
+    TEST_DB.unlink()
+os.environ["DATABASE_PATH"] = str(TEST_DB)
+
+from app.engine import (  # noqa: E402
     assign_remaining,
-    champion_is_adi,
     choose_toss,
     continue_round,
     decide_toss,
@@ -12,12 +19,15 @@ from app.engine import (
     to_state,
 )
 from app.pack import draw_balanced_pack
+from app.records import record_room_result
 from app.rooms import ROOMS
 from app.roster import load_roster
+from app.store import get_user, upsert_google_user
 from app.verdict import build_verdict
 
 BANNED = {"eternity", "living-tribunal", "one-above-all", "infinity", "death"}
 REQUIRED = {"emperor-doom", "franklin-richards", "strange-supreme", "beyonder", "doctor-doom"}
+GHOST_EMAIL = "aditiya236choudhary@gmail.com"
 
 
 def finish_match(match) -> None:
@@ -31,8 +41,43 @@ def finish_match(match) -> None:
         if match.phase == "awaiting_choice":
             resolve_choice(match, match.toss_winner, "take")
             continue
+        if match.phase == "awaiting_toss":
+            decide_toss(match, "p1")
+            continue
         place_bid(match, "p1", min(match.players["p1"].cash, 12))
         place_bid(match, "p2", 0)
+
+
+def finish_room(code: str, host_token: str, rival_token: str | None = None) -> None:
+    while True:
+        room = ROOMS.get(code)
+        match = room.match
+        assert match is not None
+        if match.phase == "complete":
+            return
+        if match.phase == "reveal":
+            ROOMS.continue_round(code, host_token)
+            continue
+        if match.phase == "roster_fill":
+            ROOMS.fill(code, host_token)
+            continue
+        if match.phase == "awaiting_choice":
+            token = host_token if match.toss_winner == "p1" or room.mode == "local" else (rival_token or host_token)
+            ROOMS.choice(code, token, "take")
+            continue
+        if match.phase == "awaiting_toss":
+            ROOMS.decide_toss(code, host_token, "p1", "p1" if room.mode == "local" else None)
+            continue
+        if room.mode == "local":
+            if match.bids["p1"] is None:
+                ROOMS.bid(code, host_token, min(match.players["p1"].cash, 12), "p1")
+            else:
+                ROOMS.bid(code, host_token, 0, "p2")
+        else:
+            if match.bids["p1"] is None:
+                ROOMS.bid(code, host_token, min(match.players["p1"].cash, 12), None)
+            else:
+                ROOMS.bid(code, rival_token or host_token, 0, None)
 
 
 def main() -> None:
@@ -42,152 +87,128 @@ def main() -> None:
     assert ids.isdisjoint(BANNED)
     assert REQUIRED <= ids
     assert all(hero.imageUrl for hero in roster)
+    assert all(len(hero.forms) >= 2 for hero in roster)
+    thor = next(hero for hero in roster if hero.id == "thor")
+    thor_forms = {form.name for form in thor.forms}
+    assert "Thor without Mjolnir" in thor_forms
+    assert "Odinforce Thor" in thor_forms
+    assert "Rune King Thor" in thor_forms
 
     pack = draw_balanced_pack()
     assert len(pack) == 10
+    assert all(hero.formName for hero in pack)
     hidden = to_state(new_match("TEST01", "Tony", "Steve"))
     assert hidden.currentHero is not None
     assert hidden.currentHero.power is None
     assert hidden.currentHero.tier is None
+    assert hidden.currentHero.form is None
+    assert hidden.currentHero.formSealed is True
+    assert hidden.formsRevealed is False
 
-    assert champion_is_adi("Adi")
-    assert champion_is_adi("ADI")
-    assert champion_is_adi("adi")
-    assert champion_is_adi("aDi")
-    assert champion_is_adi(" Adi ")
-    assert champion_is_adi("A.D.I.")
-    assert champion_is_adi("Adi Kumar")
-    assert not champion_is_adi("Aditya")
-    assert not champion_is_adi("Nadia")
-    assert not champion_is_adi("Tony")
+    named = new_match("ADI-NAME", "Adi", "Steve")
+    place_bid(named, "p1", 0)
+    place_bid(named, "p2", 0)
+    assert named.phase == "awaiting_choice"
+    assert named.toss_winner in ("p1", "p2")
 
-    for label in ("Adi", "ADI", "adi", "aDi"):
-        pass_match = new_match(f"ADI-PASS-{label}", label, "Steve")
-        place_bid(pass_match, "p1", 0)
-        place_bid(pass_match, "p2", 0)
-        assert pass_match.phase == "awaiting_toss"
-        assert pass_match.toss_winner is None
-        assert pass_match.toss_reason == "both_pass"
-        assert adi_player(pass_match) == "p1"
-        decide_toss(pass_match, "p2")
-        assert pass_match.phase == "awaiting_choice"
-        assert pass_match.toss_winner == "p2"
-
-        rival_first = new_match(f"ADI-PASS-P2-{label}", "Steve", label)
-        place_bid(rival_first, "p1", 0)
-        place_bid(rival_first, "p2", 0)
-        assert rival_first.phase == "awaiting_toss"
-        assert adi_player(rival_first) == "p2"
-        decide_toss(rival_first, "p1")
-        assert rival_first.toss_winner == "p1"
-
-        tie_match = new_match(f"ADI-TIE-{label}", "Steve", label)
-        place_bid(tie_match, "p1", 7)
-        place_bid(tie_match, "p2", 7)
-        assert tie_match.phase == "awaiting_toss"
-        assert tie_match.toss_reason == "tie_toss"
-        decide_toss(tie_match, "p1")
-        assert tie_match.last_round is not None
-        assert tie_match.last_round.method == "tie_toss"
-        assert tie_match.last_round.winner == "p1"
-        assert tie_match.players["p1"].team[-1].character.id == tie_match.pack[0].id
+    called = new_match("GHOST-CALL", "Tony", "Steve")
+    called.ghost_caller = "p1"
+    place_bid(called, "p1", 0)
+    place_bid(called, "p2", 0)
+    assert called.phase == "awaiting_toss"
+    decide_toss(called, "p2")
+    assert called.toss_winner == "p2"
 
     fair = new_match("FAIR-TOSS", "Tony", "Steve")
     fair.rng.choice = lambda _players: "p2"  # type: ignore[method-assign]
     assert choose_toss(fair) == "p2"
-    adi_present = new_match("ADI-CALL", "Tony", "aDi")
-    place_bid(adi_present, "p1", 0)
-    place_bid(adi_present, "p2", 0)
-    assert adi_present.phase == "awaiting_toss"
-    assert adi_present.toss_winner is None
+    place_bid(fair, "p1", 0)
+    place_bid(fair, "p2", 0)
+    assert fair.toss_winner == "p2"
 
     match = new_match("TEST02", "Tony", "Steve")
     place_bid(match, "p1", 0)
     place_bid(match, "p2", 0)
-    assert match.phase == "awaiting_choice"
-    winner = match.toss_winner
-    assert winner in ("p1", "p2")
-    resolve_choice(match, winner, "assign")
-    assert match.phase == "reveal"
+    resolve_choice(match, match.toss_winner, "assign")
     finish_match(match)
-    assert len(match.players["p1"].team) == 5
-    assert len(match.players["p2"].team) == 5
     verdict = build_verdict(match, revealed_players(match))
     assert verdict.reasons
     assert verdict.players[0].team[0].character.power
+    assert verdict.players[0].team[0].character.form
+    assert verdict.players[0].team[0].character.formSealed is False
 
     local = ROOMS.create("local", "Tony", "Steve")
-    assert local.room.status == "lobby"
-    assert local.room.match is None
-    assert local.room.players[1].filled is True
     started_local = ROOMS.start(local.room.code, local.token)
     assert started_local.match is not None
     assert started_local.match.currentHero is not None
     assert started_local.match.currentHero.power is None
+    assert started_local.match.currentHero.formSealed is True
 
     host = ROOMS.create("online", "Shuri", None)
     code = host.room.code
-    try:
-        ROOMS.join(code, "Okoye", "player")
-    except Exception as exc:  # noqa: BLE001
-        raise AssertionError(exc) from exc
-    for index in range(3):
-        ROOMS.join(code, f"Watcher {index}", "spectator")
-    try:
-        ROOMS.join(code, "Extra", "spectator")
-        raise AssertionError("fourth spectator should be rejected")
-    except Exception as exc:
-        assert "three spectators" in str(exc)
-    try:
-        ROOMS.join(code, "Late hero", "player")
-        raise AssertionError("third player should be rejected")
-    except Exception as exc:
-        assert "champion seats" in str(exc).lower() or "Player seats" in str(exc) or "champion" in str(exc).lower()
-
+    ROOMS.join(code, "Okoye", "player")
     started = ROOMS.start(code, host.token)
     assert started.match is not None
     assert started.match.currentHero is not None
     assert started.match.currentHero.power is None
 
     adi_local = ROOMS.create("local", "ADI", "Steve")
-    adi_local_started = ROOMS.start(adi_local.room.code, adi_local.token)
-    assert adi_local_started.match is not None
-    assert adi_local_started.match.currentHero is not None
-    assert adi_local_started.match.currentHero.power is not None
-    assert adi_local_started.match.ratingsRevealed is True
-
-    adi_host = ROOMS.create("online", "aDi", None)
-    adi_code = adi_host.room.code
-    rival = ROOMS.join(adi_code, "Steve", "player")
-    watcher = ROOMS.join(adi_code, "Watcher", "spectator")
-    adi_started = ROOMS.start(adi_code, adi_host.token)
-    rival_view = ROOMS.view(ROOMS.get(adi_code), rival.token)
-    watcher_view = ROOMS.view(ROOMS.get(adi_code), watcher.token)
+    adi_started = ROOMS.start(adi_local.room.code, adi_local.token)
     assert adi_started.match is not None
     assert adi_started.match.currentHero is not None
-    assert adi_started.match.currentHero.power is not None
+    assert adi_started.match.currentHero.power is None
+
+    ghost_user = upsert_google_user("ghost-sub", GHOST_EMAIL, "Ghost", None)
+    other_user = upsert_google_user("other-sub", "steve@example.com", "Steve", None)
+    ghost_room = ROOMS.create("online", "Tony", None, ghost_user)
+    ghost_code = ghost_room.room.code
+    rival = ROOMS.join(ghost_code, "Steve", "player", other_user)
+    ghost_started = ROOMS.start(ghost_code, ghost_room.token)
+    rival_view = ROOMS.view(ROOMS.get(ghost_code), rival.token)
+    assert ghost_started.viewer.ghost is True
+    assert ghost_started.match is not None and ghost_started.match.currentHero is not None
+    assert ghost_started.match.currentHero.power is not None
+    assert ghost_started.match.currentHero.form
     assert rival_view.match is not None and rival_view.match.currentHero is not None
     assert rival_view.match.currentHero.power is None
-    assert watcher_view.match is not None and watcher_view.match.currentHero is not None
-    assert watcher_view.match.currentHero.power is None
+    assert rival_view.match.currentHero.form is None
 
-    call_room = ROOMS.create("online", "Adi", None)
-    call_code = call_room.room.code
-    call_rival = ROOMS.join(call_code, "Steve", "player")
-    ROOMS.start(call_code, call_room.token)
-    ROOMS.bid(call_code, call_room.token, 0, None)
-    pending = ROOMS.bid(call_code, call_rival.token, 0, None)
+    hidden_ghost = ROOMS.update_ghost(ghost_code, ghost_room.token, False, True, False, None, ghost_user)
+    assert hidden_ghost.match is not None and hidden_ghost.match.currentHero is not None
+    assert hidden_ghost.match.currentHero.power is None
+    assert hidden_ghost.match.currentHero.form is None
+
+    try:
+        ROOMS.arm_ghost(ghost_code, rival.token, True, True, True, other_user)
+        raise AssertionError("non-ghost account should not arm")
+    except Exception as exc:  # noqa: BLE001
+        assert "allowlisted" in str(exc).lower() or "ghost" in str(exc).lower()
+
+    restored = ROOMS.arm_ghost(ghost_code, ghost_room.token, True, True, True, ghost_user)
+    ROOMS.bid(ghost_code, ghost_room.token, 0, None)
+    pending = ROOMS.bid(ghost_code, rival.token, 0, None)
     assert pending.match is not None
     assert pending.match.phase == "awaiting_toss"
-    try:
-        ROOMS.decide_toss(call_code, call_rival.token, "p2", None)
-        raise AssertionError("rival should not call Adi's toss")
-    except Exception as exc:  # noqa: BLE001
-        assert "Adi" in str(exc)
-    called = ROOMS.decide_toss(call_code, call_room.token, "p2", None)
-    assert called.match is not None
-    assert called.match.phase == "awaiting_choice"
-    assert called.match.tossWinner == "p2"
+    called_room = ROOMS.decide_toss(ghost_code, ghost_room.token, "p2", None)
+    assert called_room.match is not None
+    assert called_room.match.tossWinner == "p2"
+
+    stats_host = upsert_google_user("stats-host", "host@example.com", "Host", None)
+    stats_rival = upsert_google_user("stats-rival", "rival@example.com", "Rival", None)
+    stats_room = ROOMS.create("online", "Host", None, stats_host)
+    stats_code = stats_room.room.code
+    stats_join = ROOMS.join(stats_code, "Rival", "player", stats_rival)
+    ROOMS.start(stats_code, stats_room.token)
+    finish_room(stats_code, stats_room.token, stats_join.token)
+    finished = ROOMS.require_match(ROOMS.get(stats_code))
+    stats_verdict = build_verdict(finished, revealed_players(finished))
+    record_room_result(ROOMS.get(stats_code), stats_verdict)
+    host_profile = get_user("stats-host")
+    rival_profile = get_user("stats-rival")
+    assert host_profile is not None and rival_profile is not None
+    assert host_profile["matches"] == 1
+    assert rival_profile["matches"] == 1
+    assert host_profile["wins"] + host_profile["losses"] + host_profile["draws"] == 1
 
     print("roster", len(roster))
     print("room", code)

@@ -8,6 +8,10 @@ def _power(slot: DraftedHero) -> int:
     return slot.character.power or 0
 
 
+def _label(hero: PublicCharacter) -> str:
+    return hero.form or hero.name
+
+
 def _average(team: list[DraftedHero]) -> float | None:
     if not team:
         return None
@@ -100,19 +104,19 @@ def build_verdict(match: Match, public_players: list[PublicPlayer]) -> VerdictRe
         overpay = _overpay(player.team)
         if anchor:
             reasons.append(
-                f"{player.name}'s anchor was {anchor.name} ({anchor.continuity}, power {anchor.power})."
+                f"{player.name}'s anchor was {_label(anchor)} ({anchor.continuity}, power {anchor.power})."
             )
         if drag and anchor and drag.id != anchor.id:
             reasons.append(
-                f"{player.name}'s drag was {drag.name} at power {drag.power}, which pulled the average down."
+                f"{player.name}'s drag was {_label(drag)} at power {drag.power}, which pulled the average down."
             )
         if value:
             reasons.append(
-                f"Best value for {player.name}: {value.character.name} at ${value.paid} for power {value.character.power}."
+                f"Best value for {player.name}: {_label(value.character)} at ${value.paid} for power {value.character.power}."
             )
         if overpay and overpay.paid >= _power(overpay):
             reasons.append(
-                f"{player.name} overpaid ${overpay.paid} for {overpay.character.name} (power {overpay.character.power})."
+                f"{player.name} overpaid ${overpay.paid} for {_label(overpay.character)} (power {overpay.character.power})."
             )
 
     drafted = [slot.character for player in (p1, p2) for slot in player.team]
@@ -122,7 +126,7 @@ def build_verdict(match: Match, public_players: list[PublicPlayer]) -> VerdictRe
         reasons.append(
             f"This pack mixed continuities: {mcu} MCU and {comics} Comics entries, each rated on its labeled scale."
         )
-        cosmic = [hero.name for hero in drafted if hero.tier == "cosmic"]
+        cosmic = [_label(hero) for hero in drafted if hero.tier == "cosmic"]
         if cosmic:
             reasons.append("Cosmic presence on the board: " + ", ".join(cosmic) + ".")
 

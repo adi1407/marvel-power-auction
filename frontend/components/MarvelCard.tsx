@@ -10,6 +10,7 @@ type Props = {
   paid?: number;
   priority?: boolean;
   showRating?: boolean;
+  showForm?: boolean;
 };
 
 export function MarvelCard({
@@ -19,19 +20,22 @@ export function MarvelCard({
   paid,
   priority,
   showRating = false,
+  showForm = false,
 }: Props) {
   const mini = variant === "mini";
   const tierClass = showRating && hero.tier ? `tier-${hero.tier}` : "tier-hidden";
+  const formLabel = showForm && hero.form ? hero.form : "Form sealed";
 
   return (
     <article className={`marvel-card ${tierClass} ${mini ? "marvel-card-mini" : "marvel-card-full"}`}>
       <div className="marvel-card-foil" />
       <div className="marvel-card-inner">
         <header className="marvel-card-head">
-          <div>
+          <div className="min-w-0">
             <p className="marvel-card-kicker">{hero.continuity}</p>
             <h3 className="display marvel-card-name">{hero.name}</h3>
             {!mini ? <p className="marvel-card-alias">{hero.alias}</p> : null}
+            <p className="marvel-card-form">{formLabel}</p>
           </div>
           {showRating && hero.power != null ? (
             <div className="marvel-card-power">

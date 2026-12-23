@@ -29,11 +29,18 @@ class GameError(Exception):
 
 
 @dataclass
+class OwnedHero:
+    hero: Character
+    paid: int
+    method: str
+
+
+@dataclass
 class Player:
     id: PlayerId
     name: str
     cash: int = STARTING_CASH
-    team: list[DraftedHero] = field(default_factory=list)
+    team: list[OwnedHero] = field(default_factory=list)
 
 
 @dataclass
@@ -47,27 +54,12 @@ class Match:
     toss_winner: PlayerId | None = None
     toss_reason: str | None = None
     last_round: RoundReveal | None = None
+    ghost_caller: PlayerId | None = None
     rng: random.Random = field(default_factory=random.Random)
 
 
 def other(player: PlayerId) -> PlayerId:
     return "p2" if player == "p1" else "p1"
-
-
-def champion_is_adi(name: str) -> bool:
-    cleaned = name.strip()
-    letters = "".join(ch for ch in cleaned.casefold() if ch.isalnum())
-    if letters == "adi":
-        return True
-    tokens = ["".join(ch for ch in part.casefold() if ch.isalnum()) for part in cleaned.split()]
-    return "adi" in tokens
-
-
-def adi_player(match: Match) -> PlayerId | None:
-    favored = [pid for pid in PLAYERS if champion_is_adi(match.players[pid].name)]
-    if len(favored) == 1:
-        return favored[0]
-    return None
 
 
 def choose_toss(match: Match) -> PlayerId:
@@ -88,34 +80,33 @@ def _open_toss(match: Match, hero: Character, reason: str, bids: dict[str, int],
     )
 
 
-def public_character(hero: Character, reveal: bool) -> PublicCharacter:
+def public_character(hero: Character, reveal: bool, reveal_forms: bool | None = None) -> PublicCharacter:
+    show_form = reveal if reveal_forms is None else reveal_forms
+    form_name = hero.formName if show_form else None
+    abilities = (hero.formAbilities or hero.abilities) if show_form else (hero.baseAbilities or hero.abilities)
+    blurb = (hero.formBlurb or hero.blurb) if show_form else (hero.baseBlurb or hero.blurb)
     return PublicCharacter(
         id=hero.id,
-        name=hero.name,
+        name=form_name or hero.name,
         alias=hero.alias,
         continuity=hero.continuity,
         power=hero.power if reveal else None,
         tier=hero.tier if reveal else None,
-        abilities=hero.abilities,
-        blurb=hero.blurb,
+        abilities=abilities,
+        blurb=blurb,
         imageUrl=hero.imageUrl,
+        form=form_name,
+        formSealed=not show_form,
+        baseName=hero.name,
     )
 
 
-def public_draft(slot: DraftedHero, reveal: bool) -> DraftedHero:
-    source = slot.character
-    hero = Character(
-        id=source.id,
-        name=source.name,
-        alias=source.alias,
-        continuity=source.continuity,
-        power=source.power or 1,
-        tier=source.tier or "hero",
-        abilities=source.abilities,
-        blurb=source.blurb,
-        imageUrl=source.imageUrl,
+def public_draft(slot: OwnedHero, reveal: bool, reveal_forms: bool | None = None) -> DraftedHero:
+    return DraftedHero(
+        character=public_character(slot.hero, reveal, reveal_forms),
+        paid=slot.paid,
+        method=slot.method,
     )
-    return DraftedHero(character=public_character(hero, reveal), paid=slot.paid, method=slot.method)
 
 
 def current_hero(match: Match) -> Character | None:
@@ -125,10 +116,10 @@ def current_hero(match: Match) -> Character | None:
 
 
 def revealed_players(match: Match) -> list[PublicPlayer]:
-    return public_players(match, reveal=True)
+    return public_players(match, reveal=True, reveal_forms=True)
 
 
-def public_players(match: Match, reveal: bool = False) -> list[PublicPlayer]:
+def public_players(match: Match, reveal: bool = False, reveal_forms: bool | None = None) -> list[PublicPlayer]:
     result: list[PublicPlayer] = []
     for pid in PLAYERS:
         player = match.players[pid]
@@ -137,17 +128,26 @@ def public_players(match: Match, reveal: bool = False) -> list[PublicPlayer]:
                 id=pid,
                 name=player.name,
                 cash=player.cash,
-                team=[public_draft(slot, reveal) for slot in player.team],
+                team=[public_draft(slot, reveal, reveal_forms) for slot in player.team],
                 locked=match.bids[pid] is not None and match.phase == "bidding",
             )
         )
     return result
 
 
-def to_state(match: Match, reveal: bool | None = None) -> MatchState:
+def _pack_hero(match: Match, hero_id: str) -> Character | None:
+    for hero in match.pack:
+        if hero.id == hero_id:
+            return hero
+    return None
+
+
+def to_state(match: Match, reveal: bool | None = None, reveal_forms: bool | None = None) -> MatchState:
     show = match.phase == "complete" if reveal is None else reveal
+    show_forms = show if reveal_forms is None else reveal_forms
     hero = current_hero(match)
     last = match.last_round
+    last_source = _pack_hero(match, last.hero.id) if last else None
     return MatchState(
         id=match.id,
         phase=match.phase,  # type: ignore[arg-type]
@@ -155,24 +155,12 @@ def to_state(match: Match, reveal: bool | None = None) -> MatchState:
         packSize=PACK_SIZE,
         teamCap=TEAM_CAP,
         ratingsRevealed=show,
-        currentHero=public_character(hero, show) if hero else None,
-        players=public_players(match, reveal=show),
+        formsRevealed=show_forms,
+        currentHero=public_character(hero, show, show_forms) if hero else None,
+        players=public_players(match, reveal=show, reveal_forms=show_forms),
         lastRound=(
             RoundReveal(
-                hero=public_character(
-                    Character(
-                        id=last.hero.id,
-                        name=last.hero.name,
-                        alias=last.hero.alias,
-                        continuity=last.hero.continuity,
-                        power=last.hero.power or 1,
-                        tier=last.hero.tier or "hero",
-                        abilities=last.hero.abilities,
-                        blurb=last.hero.blurb,
-                        imageUrl=last.hero.imageUrl,
-                    ),
-                    show,
-                ),
+                hero=public_character(last_source, show, show_forms) if last_source else last.hero,
                 bids=last.bids,
                 winner=last.winner,
                 method=last.method,
@@ -185,6 +173,7 @@ def to_state(match: Match, reveal: bool | None = None) -> MatchState:
         ),
         tossWinner=match.toss_winner,
         tossReason=match.toss_reason,
+        ghostCaller=match.ghost_caller,
     )
 
 
@@ -216,9 +205,7 @@ def _award(match: Match, winner: PlayerId, hero: Character, paid: int, method: s
     if paid > player.cash:
         raise GameError("Winner cannot afford the winning bid")
     player.cash -= paid
-    player.team.append(
-        DraftedHero(character=public_character(hero, reveal=True), paid=paid, method=method)
-    )
+    player.team.append(OwnedHero(hero=hero, paid=paid, method=method))
 
 
 def _hold_reveal(match: Match) -> None:
@@ -262,7 +249,7 @@ def place_bid(match: Match, player: PlayerId, amount: int) -> Match:
     assert bid1 is not None and bid2 is not None
 
     if bid1 == 0 and bid2 == 0:
-        if adi_player(match):
+        if match.ghost_caller:
             _open_toss(match, hero, "both_pass", {"p1": 0, "p2": 0}, 0)
             return match
         toss = choose_toss(match)
@@ -290,7 +277,7 @@ def place_bid(match: Match, player: PlayerId, amount: int) -> Match:
         method = "high_bid"
         toss_winner = None
     else:
-        if adi_player(match):
+        if match.ghost_caller:
             _open_toss(match, hero, "tie_toss", {"p1": bid1, "p2": bid2}, bid1)
             return match
         winner = choose_toss(match)
@@ -317,8 +304,8 @@ def decide_toss(match: Match, winner: PlayerId) -> Match:
         raise GameError("No coin-toss call is pending")
     if winner not in PLAYERS:
         raise GameError("Choose which champion wins the toss")
-    if adi_player(match) is None:
-        raise GameError("Only a champion named Adi can call this toss")
+    if match.ghost_caller is None:
+        raise GameError("No ghost caller is set for this toss")
     hero = match.pack[match.index]
     reason = match.toss_reason
     last = match.last_round

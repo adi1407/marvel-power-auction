@@ -2,26 +2,44 @@ from __future__ import annotations
 
 import os
 
-from fastapi import FastAPI, HTTPException, Query
-
+from fastapi import FastAPI, Header, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
 
+from app.auth import (
+    current_user,
+    load_local_env,
+    login_google,
+    logout,
+    profile_for,
+    public_user,
+    ranked_users,
+    require_user,
+)
 from app.engine import GameError, public_character, revealed_players
+from app.records import record_room_result
 from app.rooms import ROOMS
 from app.roster import load_roster
 from app.schemas import (
+    AuthResponse,
     BidRequest,
     ChoiceRequest,
     CreateRoomRequest,
+    GhostArmRequest,
+    GhostSettingsRequest,
+    GoogleAuthRequest,
     JoinRoomRequest,
     PublicCharacter,
     RoomAuthResponse,
     RoomState,
     TokenRequest,
     TossRequest,
+    UserProfile,
     VerdictResponse,
 )
+from app.store import connect
 from app.verdict import build_verdict
+
+load_local_env()
 
 app = FastAPI(title="Marvel Power Auction", version="1.0.0")
 
@@ -44,6 +62,11 @@ app.add_middleware(
 )
 
 
+@app.on_event("startup")
+def startup() -> None:
+    connect()
+
+
 def _raise(exc: GameError) -> None:
     raise HTTPException(status_code=exc.status_code, detail=exc.message) from exc
 
@@ -53,24 +76,95 @@ def health() -> dict[str, str]:
     return {"status": "ok"}
 
 
+@app.post("/auth/google", response_model=AuthResponse)
+def auth_google(payload: GoogleAuthRequest) -> AuthResponse:
+    result = login_google(payload.credential)
+    return AuthResponse(token=result["token"], user=UserProfile.model_validate(result["user"]))
+
+
+@app.post("/auth/logout")
+def auth_logout(authorization: str | None = Header(default=None)) -> dict[str, bool]:
+    from app.auth import bearer_token
+
+    logout(bearer_token(authorization))
+    return {"ok": True}
+
+
+@app.get("/me", response_model=UserProfile)
+def me(authorization: str | None = Header(default=None)) -> UserProfile:
+    user = require_user(authorization)
+    profile = profile_for(user["id"]) or public_user(user)
+    return UserProfile.model_validate(profile)
+
+
+@app.get("/leaderboard", response_model=list[UserProfile])
+def leaderboard() -> list[UserProfile]:
+    return [UserProfile.model_validate(item) for item in ranked_users()]
+
+
+@app.get("/profiles/{user_id}", response_model=UserProfile)
+def profile(user_id: str) -> UserProfile:
+    found = profile_for(user_id)
+    if not found:
+        raise HTTPException(status_code=404, detail="Profile not found")
+    return UserProfile.model_validate(found)
+
+
 @app.get("/characters", response_model=list[PublicCharacter])
 def characters() -> list[PublicCharacter]:
-    return [public_character(hero, reveal=False) for hero in load_roster()]
+    return [public_character(hero, reveal=False, reveal_forms=False) for hero in load_roster()]
+
+
+@app.post("/rooms/{code}/ghost", response_model=RoomState)
+def arm_ghost(code: str, payload: GhostArmRequest, authorization: str | None = Header(default=None)) -> RoomState:
+    try:
+        return ROOMS.arm_ghost(
+            code,
+            payload.token,
+            payload.ratings,
+            payload.toss,
+            payload.forms,
+            current_user(authorization),
+        )
+    except GameError as exc:
+        _raise(exc)
+        raise
+
+
+@app.post("/rooms/{code}/ghost-settings", response_model=RoomState)
+def ghost_settings(
+    code: str,
+    payload: GhostSettingsRequest,
+    authorization: str | None = Header(default=None),
+) -> RoomState:
+    try:
+        return ROOMS.update_ghost(
+            code,
+            payload.token,
+            payload.ratings,
+            payload.toss,
+            payload.forms,
+            payload.armed,
+            current_user(authorization),
+        )
+    except GameError as exc:
+        _raise(exc)
+        raise
 
 
 @app.post("/rooms", response_model=RoomAuthResponse)
-def create_room(payload: CreateRoomRequest) -> RoomAuthResponse:
+def create_room(payload: CreateRoomRequest, authorization: str | None = Header(default=None)) -> RoomAuthResponse:
     try:
-        return ROOMS.create(payload.mode, payload.player1, payload.player2)
+        return ROOMS.create(payload.mode, payload.player1, payload.player2, current_user(authorization))
     except GameError as exc:
         _raise(exc)
         raise
 
 
 @app.post("/rooms/{code}/join", response_model=RoomAuthResponse)
-def join_room(code: str, payload: JoinRoomRequest) -> RoomAuthResponse:
+def join_room(code: str, payload: JoinRoomRequest, authorization: str | None = Header(default=None)) -> RoomAuthResponse:
     try:
-        return ROOMS.join(code, payload.name, payload.seat)
+        return ROOMS.join(code, payload.name, payload.seat, current_user(authorization))
     except GameError as exc:
         _raise(exc)
         raise
@@ -150,4 +244,6 @@ def verdict(code: str) -> VerdictResponse:
         raise
     if match.phase != "complete":
         raise HTTPException(status_code=400, detail="The draft is still in progress")
-    return build_verdict(match, revealed_players(match))
+    result = build_verdict(match, revealed_players(match))
+    record_room_result(room, result)
+    return result

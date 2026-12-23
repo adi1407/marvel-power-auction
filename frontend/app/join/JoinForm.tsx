@@ -60,7 +60,7 @@ export function JoinForm({ initialCode }: { initialCode: string }) {
   }
 
   return (
-    <main className="mx-auto flex w-full max-w-xl flex-1 flex-col px-5 py-12">
+    <main className="page-shell max-w-xl">
       <Link href="/play" className="text-sm uppercase tracking-[0.24em] text-[#f0c14b]">
         Back to arena
       </Link>

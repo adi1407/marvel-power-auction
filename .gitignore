@@ -2,6 +2,8 @@
 backend/.venv/
 backend/**/__pycache__/
 *.pyc
+backend/data/arena.db
+backend/data/*.db
 
 # Node
 frontend/node_modules/
@@ -11,6 +13,7 @@ frontend/out/
 # Env
 .env
 .env.local
+backend/.env
 frontend/.env.local
 frontend/.env*.local
 

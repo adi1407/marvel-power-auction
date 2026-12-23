@@ -38,6 +38,7 @@ function RosterColumn({
               owner={player.name}
               paid={slot.paid}
               showRating
+              showForm
             />
           ))
         )}
@@ -75,7 +76,7 @@ export function ResultView({ matchId }: { matchId: string }) {
   const p2 = verdict.players.find((player) => player.id === "p2")!;
 
   return (
-    <main className="mx-auto flex w-full max-w-6xl flex-1 flex-col px-4 py-8 md:px-6">
+    <main className="page-shell">
       <p className="text-xs uppercase tracking-[0.36em] text-[#f0c14b]">Final verdict</p>
       <h1 className="display mt-2 text-5xl text-white md:text-7xl">{verdict.headline}</h1>
       <div className="mt-8 grid gap-4 md:grid-cols-2">

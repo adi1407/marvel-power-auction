@@ -17,7 +17,7 @@ import {
   resolveChoice,
   startRoom,
 } from "@/lib/api";
-import { championIsAdi, ratingsHideKey } from "@/lib/adi";
+import { ratingsHideKey } from "@/lib/ghost";
 import type { DraftedHero, MatchState, PlayerId, PublicPlayer, RoomState } from "@/lib/types";
 
 type Stage = "slam" | "ready" | "bid" | "handoff" | "wait" | "toss_call" | "toss" | "choice" | "fill" | "claim" | "reveal";
@@ -52,12 +52,14 @@ function TeamMat({
   claiming,
   teamCap,
   showRating,
+  showForm,
 }: {
   player: PublicPlayer;
   accent: string;
   claiming: boolean;
   teamCap: number;
   showRating: boolean;
+  showForm: boolean;
 }) {
   return (
     <section className={`player-mat ${claiming ? "is-claiming" : ""}`}>
@@ -83,7 +85,7 @@ function TeamMat({
           <p className="text-sm text-[#b7aa96]">Mat is empty. Win a slam card.</p>
         ) : (
           player.team.map((slot) => (
-            <OwnedCard key={slot.character.id} slot={slot} owner={player.name} showRating={showRating} />
+            <OwnedCard key={slot.character.id} slot={slot} owner={player.name} showRating={showRating} showForm={showForm} />
           ))
         )}
       </div>
@@ -91,10 +93,20 @@ function TeamMat({
   );
 }
 
-function OwnedCard({ slot, owner, showRating }: { slot: DraftedHero; owner: string; showRating: boolean }) {
+function OwnedCard({
+  slot,
+  owner,
+  showRating,
+  showForm,
+}: {
+  slot: DraftedHero;
+  owner: string;
+  showRating: boolean;
+  showForm: boolean;
+}) {
   return (
     <motion.div layoutId={`hero-card-${slot.character.id}`} transition={{ type: "spring", stiffness: 260, damping: 24 }}>
-      <MarvelCard hero={slot.character} variant="mini" owner={owner} paid={slot.paid} showRating={showRating} />
+      <MarvelCard hero={slot.character} variant="mini" owner={owner} paid={slot.paid} showRating={showRating} showForm={showForm} />
     </motion.div>
   );
 }
@@ -176,9 +188,14 @@ export function MatchArena({ roomCode }: { roomCode: string }) {
     const timer = window.setInterval(() => {
       void pull();
     }, 1000);
+    const onGhost = () => {
+      void pull();
+    };
+    window.addEventListener("mav-ghost", onGhost);
     return () => {
       cancelled = true;
       window.clearInterval(timer);
+      window.removeEventListener("mav-ghost", onGhost);
     };
   }, [token, roomCode, router]);
 
@@ -270,11 +287,10 @@ export function MatchArena({ roomCode }: { roomCode: string }) {
 
   async function callToss(winner: PlayerId) {
     if (!match || !token) return;
-    const caller = match.players.find((player) => championIsAdi(player.name));
     setBusy(true);
     setError("");
     try {
-      const next = await decideToss(roomCode, token, winner, room?.mode === "local" ? caller?.id : undefined);
+      const next = await decideToss(roomCode, token, winner, room?.mode === "local" ? match.ghostCaller ?? undefined : undefined);
       setRoom(next);
       if (next.match?.phase === "awaiting_choice" || next.match?.lastRound?.method === "tie_toss") {
         setStage("toss");
@@ -466,19 +482,15 @@ export function MatchArena({ roomCode }: { roomCode: string }) {
   const tossName = match.tossWinner ? playerById(match, match.tossWinner).name : "";
   const canChoose = Boolean(localHost || viewer?.playerId === match.tossWinner);
   const showCenterCard = stage === "slam" || stage === "ready" || stage === "bid" || stage === "handoff" || stage === "wait" || stage === "toss_call" || stage === "toss" || stage === "choice" || stage === "fill";
-  const adiCaller = match.players.find((player) => championIsAdi(player.name)) ?? null;
-  const canCallToss = Boolean(adiCaller && (localHost || viewer?.playerId === adiCaller.id));
+  const ghostCaller = match.ghostCaller ? playerById(match, match.ghostCaller) : null;
+  const canCallToss = Boolean(ghostCaller && viewer?.ghostToss && (localHost || viewer?.playerId === ghostCaller.id));
   const tossWinnerId = match.tossWinner ?? match.lastRound?.tossWinner ?? null;
   const ownerName = claimWinner ? playerById(match, claimWinner).name : undefined;
   const mySeat = viewer?.playerId ? playerById(match, viewer.playerId) : null;
   const activePlayer = playerById(match, active);
-  const adiPeek =
-    match.phase !== "complete" &&
-    Boolean(match.ratingsRevealed) &&
-    (room.mode === "local"
-      ? championIsAdi(p1.name) || championIsAdi(p2.name)
-      : championIsAdi(viewer?.name));
-  const showRating = Boolean(match.ratingsRevealed) && (!adiPeek || !ratingsHidden);
+  const ghostPeek = match.phase !== "complete" && Boolean(match.ratingsRevealed) && Boolean(viewer?.ghostRatings);
+  const showRating = Boolean(match.ratingsRevealed) && (!ghostPeek || !ratingsHidden);
+  const showForm = Boolean(match.formsRevealed) && (!viewer?.ghostForms || !ratingsHidden || match.phase === "complete");
 
   function toggleRatings() {
     setRatingsHidden((hidden) => {
@@ -500,7 +512,7 @@ export function MatchArena({ roomCode }: { roomCode: string }) {
             Power Auction
           </Link>
           <div className="flex items-center gap-3">
-            {adiPeek ? (
+            {ghostPeek ? (
               <button type="button" onClick={toggleRatings} className="btn-ghost rounded-full px-4 py-2 text-xs uppercase tracking-[0.16em]">
                 {ratingsHidden ? "Show ratings" : "Hide ratings"}
               </button>
@@ -514,16 +526,17 @@ export function MatchArena({ roomCode }: { roomCode: string }) {
 
         <section className="arena-table p-3 md:p-5">
           {stage === "slam" ? <div className="slam-flash" /> : null}
-          <div className="grid gap-4 md:grid-cols-[minmax(200px,0.85fr)_minmax(280px,1.2fr)_minmax(200px,0.85fr)]">
+          <div className="arena-grid">
             <TeamMat
               player={p1}
               accent="#f0c14b"
               claiming={stage === "claim" && claimWinner === "p1"}
               teamCap={match.teamCap ?? 5}
               showRating={showRating}
+              showForm={showForm}
             />
 
-            <div className="flex flex-col items-center">
+            <div className="arena-center flex flex-col items-center">
               <div className="relative flex min-h-[360px] w-full items-center justify-center py-2">
                 <AnimatePresence mode="wait">
                   {showCenterCard ? (
@@ -535,7 +548,7 @@ export function MatchArena({ roomCode }: { roomCode: string }) {
                       exit={reduceMotion ? { opacity: 0 } : { opacity: 0, scale: 0.92 }}
                       transition={reduceMotion ? { duration: 0.2 } : { type: "spring", stiffness: 280, damping: 18, mass: 0.9 }}
                     >
-                      <MarvelCard hero={featured} priority showRating={showRating} />
+                      <MarvelCard hero={featured} priority showRating={showRating} showForm={showForm} />
                     </motion.div>
                   ) : (
                     <motion.p key="claiming" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} className="display text-4xl text-[#f0c14b]">
@@ -576,7 +589,7 @@ export function MatchArena({ roomCode }: { roomCode: string }) {
                           : match.phase === "roster_fill"
                             ? "One roster is full. This card goes to the other champion."
                             : match.phase === "awaiting_toss"
-                              ? `${adiCaller?.name ?? "Adi"} calls the toss.`
+                              ? `${ghostCaller?.name ?? "A champion"} calls the toss.`
                               : match.phase === "awaiting_choice"
                                 ? "Both champions passed. The initials come up next."
                                 : "Bidding opens on its own."}
@@ -635,7 +648,7 @@ export function MatchArena({ roomCode }: { roomCode: string }) {
                     <motion.div key="toss-call" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} className="text-center">
                       <p className="text-xs uppercase tracking-[0.24em] text-[#b7aa96]">Toss call</p>
                       <p className="display mt-2 text-3xl text-white md:text-4xl">
-                        {adiCaller?.name ?? "Adi"} decides who wins the toss
+                        {ghostCaller?.name ?? "A champion"} decides who wins the toss
                       </p>
                       <p className="mt-3 text-[#d8cbb6]">
                         {match.tossReason === "tie_toss"
@@ -652,7 +665,7 @@ export function MatchArena({ roomCode }: { roomCode: string }) {
                           </button>
                         </div>
                       ) : (
-                        <p className="mt-4 text-[#d8cbb6]">Waiting for {adiCaller?.name ?? "Adi"} to call the toss.</p>
+                        <p className="mt-4 text-[#d8cbb6]">Waiting for {ghostCaller?.name ?? "the other champion"} to call the toss.</p>
                       )}
                     </motion.div>
                   ) : null}
@@ -734,6 +747,7 @@ export function MatchArena({ roomCode }: { roomCode: string }) {
               claiming={stage === "claim" && claimWinner === "p2"}
               teamCap={match.teamCap ?? 5}
               showRating={showRating}
+              showForm={showForm}
             />
           </div>
         </section>

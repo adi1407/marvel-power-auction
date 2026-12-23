@@ -5,16 +5,15 @@ const RULES = [
   "Heroes appear one at a time. Both players lock a secret bid, or pass.",
   "Highest bid takes the hero and pays. Equal bids go to a coin toss.",
   "If both pass, the toss winner may take the hero for free or assign them to the rival.",
-  "When a champion is named Adi, that champion calls the toss instead of leaving it to chance.",
   "A team holds five heroes. Once one roster is full, every remaining card flies to the rival one by one.",
   "The higher average power wins. A weak pickup can sink a roster.",
-  "Card ratings stay sealed until the verdict. Study the hero, then bid.",
+  "Card ratings and hidden forms stay sealed until the verdict. Study the hero, then bid.",
   "Play on one device, or share a room code. Two champions draft, and three spectators can watch.",
 ];
 
 export default function Home() {
   return (
-    <main className="relative mx-auto flex w-full max-w-6xl flex-1 flex-col px-5 py-10 md:px-8 md:py-16">
+    <main className="page-shell md:px-8">
       <p className="text-xs uppercase tracking-[0.42em] text-[#f0c14b]">Two-player draft arena</p>
       <h1 className="display mt-3 text-6xl leading-none text-white md:text-8xl">
         Marvel

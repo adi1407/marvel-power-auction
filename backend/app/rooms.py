@@ -6,9 +6,8 @@ from dataclasses import dataclass, field
 from app.engine import (
     GameError,
     Match,
-    adi_player,
     assign_remaining,
-    champion_is_adi,
+    choose_toss,
     continue_round,
     decide_toss,
     new_match,
@@ -16,6 +15,7 @@ from app.engine import (
     resolve_choice,
     to_state,
 )
+from app.auth import is_ghost_email
 from app.schemas import (
     PlayerId,
     RoomAuthResponse,
@@ -36,6 +36,12 @@ class Seat:
     token: str
     role: SeatRole
     player_id: PlayerId | None = None
+    ghost: bool = False
+    ghost_ratings: bool = False
+    ghost_toss: bool = False
+    ghost_forms: bool = False
+    user_id: str | None = None
+    email: str | None = None
 
 
 @dataclass
@@ -47,6 +53,7 @@ class Room:
     player2: Seat | None = None
     spectators: list[Seat] = field(default_factory=list)
     match: Match | None = None
+    stats_recorded: bool = False
 
 
 class RoomStore:
@@ -60,12 +67,13 @@ class RoomStore:
                 return code
         raise GameError("Could not allocate a room code", 500)
 
-    def create(self, mode: RoomMode, player1: str, player2: str | None) -> RoomAuthResponse:
+    def create(self, mode: RoomMode, player1: str, player2: str | None, user: dict | None = None) -> RoomAuthResponse:
         host_name = player1.strip()
         if not host_name:
             raise GameError("Champion One needs a name")
         code = self._code()
         host = Seat(name=host_name, token=secrets.token_hex(12), role="player", player_id="p1")
+        self._attach_user(host, user)
         room = Room(code=code, mode=mode, host_token=host.token, player1=host)
         if mode == "local":
             rival = (player2 or "").strip()
@@ -83,7 +91,7 @@ class RoomStore:
             raise GameError("Room not found", 404)
         return room
 
-    def join(self, code: str, name: str, seat: str) -> RoomAuthResponse:
+    def join(self, code: str, name: str, seat: str, user: dict | None = None) -> RoomAuthResponse:
         room = self.get(code)
         cleaned = name.strip()
         if not cleaned:
@@ -101,11 +109,13 @@ class RoomStore:
             if room.match is not None:
                 raise GameError("This draft already started")
             room.player2 = Seat(name=cleaned, token=secrets.token_hex(12), role="player", player_id="p2")
+            self._attach_user(room.player2, user)
             joined = room.player2
         elif seat == "spectator":
             if len(room.spectators) >= MAX_SPECTATORS:
                 raise GameError("This room already has three spectators")
             joined = Seat(name=cleaned, token=secrets.token_hex(12), role="spectator")
+            self._attach_user(joined, user)
             room.spectators.append(joined)
         else:
             raise GameError("Choose champion or spectator")
@@ -126,15 +136,16 @@ class RoomStore:
         if room.player2 is None:
             raise GameError("Wait for the second champion to join")
         room.match = new_match(room.code, room.player1.name, room.player2.name)
+        self._sync_ghost(room)
         return self.view(room, token)
 
     def viewer(self, room: Room, token: str | None) -> tuple[RoomViewer, Seat | None]:
         if not token:
             return RoomViewer(), None
         if token == room.player1.token:
-            return RoomViewer(role="player", playerId="p1", name=room.player1.name, isHost=True), room.player1
+            return self._viewer_for(room.player1, is_host=True), room.player1
         if room.player2 and token == room.player2.token:
-            return RoomViewer(role="player", playerId="p2", name=room.player2.name, isHost=False), room.player2
+            return self._viewer_for(room.player2, is_host=False), room.player2
         for spectator in room.spectators:
             if token == spectator.token:
                 return RoomViewer(role="spectator", name=spectator.name, isHost=False), spectator
@@ -168,12 +179,12 @@ class RoomStore:
     def decide_toss(self, code: str, token: str, winner: PlayerId, player: PlayerId | None) -> RoomState:
         room = self.get(code)
         match = self.require_match(room)
-        caller = adi_player(match)
+        caller = match.ghost_caller
         if caller is None:
-            raise GameError("No champion is calling this toss")
+            raise GameError("No ghost caller is set for this toss")
         actor = self.require_player(room, token, caller if room.mode == "local" else player)
         if actor != caller:
-            raise GameError("Only the champion named Adi can call this toss", 403)
+            raise GameError("This seat cannot call the toss", 403)
         decide_toss(match, winner)
         return self.view(room, token)
 
@@ -213,7 +224,8 @@ class RoomStore:
         status = "lobby"
         match_state = None
         if room.match is not None:
-            match_state = to_state(room.match, reveal=self._ratings_for(room, viewer))
+            ratings, forms = self._peek_for(room, viewer)
+            match_state = to_state(room.match, reveal=ratings, reveal_forms=forms)
             status = "complete" if room.match.phase == "complete" else "live"
         return RoomState(
             code=room.code,
@@ -227,17 +239,117 @@ class RoomStore:
             sharePath=f"/join?code={room.code}",
         )
 
-    def _ratings_for(self, room: Room, viewer: RoomViewer) -> bool:
+    def _peek_for(self, room: Room, viewer: RoomViewer) -> tuple[bool, bool]:
         if room.match is None:
-            return False
+            return False, False
         if room.match.phase == "complete":
-            return True
+            return True, True
         if viewer.role != "player":
-            return False
-        if room.mode == "local":
-            rival = room.player2.name if room.player2 else ""
-            return champion_is_adi(room.player1.name) or champion_is_adi(rival)
-        return bool(viewer.name and champion_is_adi(viewer.name))
+            return False, False
+        seat = room.player1 if room.mode == "local" else self._seat_for_viewer(room, viewer)
+        if not seat or not seat.ghost:
+            return False, False
+        return bool(seat.ghost_ratings), bool(seat.ghost_forms)
+
+    def _seat_for_viewer(self, room: Room, viewer: RoomViewer) -> Seat | None:
+        if viewer.playerId == "p1":
+            return room.player1
+        if viewer.playerId == "p2":
+            return room.player2
+        return None
+
+    def _viewer_for(self, seat: Seat, is_host: bool) -> RoomViewer:
+        return RoomViewer(
+            role=seat.role,
+            playerId=seat.player_id,
+            name=seat.name,
+            isHost=is_host,
+            ghost=seat.ghost,
+            ghostRatings=seat.ghost and seat.ghost_ratings,
+            ghostToss=seat.ghost and seat.ghost_toss,
+            ghostForms=seat.ghost and seat.ghost_forms,
+        )
+
+    def _attach_user(self, seat: Seat, user: dict | None) -> None:
+        if not user:
+            return
+        seat.user_id = user["id"]
+        seat.email = user["email"]
+        if seat.role == "player" and is_ghost_email(user["email"]):
+            seat.ghost = True
+            seat.ghost_ratings = True
+            seat.ghost_toss = True
+            seat.ghost_forms = True
+
+    def _sync_ghost(self, room: Room) -> None:
+        if room.match is None:
+            return
+        caller: PlayerId | None = None
+        if room.player1.ghost and room.player1.ghost_toss:
+            caller = "p1"
+        elif room.player2 and room.player2.ghost and room.player2.ghost_toss:
+            caller = "p2"
+        room.match.ghost_caller = caller
+        if room.match.phase == "awaiting_toss" and caller is None:
+            decide_toss(room.match, choose_toss(room.match))
+
+    def arm_ghost(
+        self,
+        code: str,
+        token: str,
+        ratings: bool,
+        toss: bool,
+        forms: bool,
+        user: dict | None,
+    ) -> RoomState:
+        if not user or not is_ghost_email(user.get("email")):
+            raise GameError("Ghost features need the allowlisted Google account", 403)
+        room = self.get(code)
+        _, seat = self.viewer(room, token)
+        if seat is None or seat.role != "player":
+            raise GameError("Only a champion seat can arm ghost features", 403)
+        if seat.user_id and seat.user_id != user["id"]:
+            raise GameError("This seat belongs to another signed-in player", 403)
+        seat.user_id = user["id"]
+        seat.email = user["email"]
+        seat.ghost = True
+        seat.ghost_ratings = ratings
+        seat.ghost_toss = toss
+        seat.ghost_forms = forms
+        self._sync_ghost(room)
+        return self.view(room, token)
+
+    def update_ghost(
+        self,
+        code: str,
+        token: str,
+        ratings: bool | None,
+        toss: bool | None,
+        forms: bool | None,
+        armed: bool | None,
+        user: dict | None,
+    ) -> RoomState:
+        if not user or not is_ghost_email(user.get("email")):
+            raise GameError("Ghost features need the allowlisted Google account", 403)
+        room = self.get(code)
+        _, seat = self.viewer(room, token)
+        if seat is None or seat.role != "player":
+            raise GameError("Ghost features are not armed on this seat", 403)
+        if armed is False:
+            seat.ghost = False
+            seat.ghost_ratings = False
+            seat.ghost_toss = False
+            seat.ghost_forms = False
+        else:
+            seat.ghost = True
+            if ratings is not None:
+                seat.ghost_ratings = ratings
+            if toss is not None:
+                seat.ghost_toss = toss
+            if forms is not None:
+                seat.ghost_forms = forms
+        self._sync_ghost(room)
+        return self.view(room, token)
 
 
 ROOMS = RoomStore()
