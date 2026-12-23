@@ -56,6 +56,7 @@ class Match:
     last_round: RoundReveal | None = None
     ghost_caller: PlayerId | None = None
     rng: random.Random = field(default_factory=random.Random)
+    battle: object | None = None
 
 
 def other(player: PlayerId) -> PlayerId:
@@ -110,7 +111,7 @@ def public_draft(slot: OwnedHero, reveal: bool, reveal_forms: bool | None = None
 
 
 def current_hero(match: Match) -> Character | None:
-    if match.phase in {"complete", "lobby"} or match.index >= len(match.pack):
+    if match.phase in {"complete", "lobby", "battle"} or match.index >= len(match.pack):
         return None
     return match.pack[match.index]
 
@@ -143,11 +144,12 @@ def _pack_hero(match: Match, hero_id: str) -> Character | None:
 
 
 def to_state(match: Match, reveal: bool | None = None, reveal_forms: bool | None = None) -> MatchState:
-    show = match.phase == "complete" if reveal is None else reveal
+    show = match.phase in {"complete", "battle"} if reveal is None else reveal
     show_forms = show if reveal_forms is None else reveal_forms
     hero = current_hero(match)
     last = match.last_round
     last_source = _pack_hero(match, last.hero.id) if last else None
+    battle = match.battle
     return MatchState(
         id=match.id,
         phase=match.phase,  # type: ignore[arg-type]
@@ -174,6 +176,7 @@ def to_state(match: Match, reveal: bool | None = None, reveal_forms: bool | None
         tossWinner=match.toss_winner,
         tossReason=match.toss_reason,
         ghostCaller=match.ghost_caller,
+        battle=battle if battle is not None else None,  # type: ignore[arg-type]
     )
 
 
@@ -190,7 +193,9 @@ def open_receiver(match: Match) -> PlayerId | None:
 
 def _sync_phase(match: Match) -> None:
     if match.index >= PACK_SIZE:
-        match.phase = "complete"
+        from app.battle import begin_battle
+
+        begin_battle(match)
         return
     if any(roster_full(match, pid) for pid in PLAYERS):
         match.phase = "roster_fill"
