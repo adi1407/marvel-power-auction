@@ -32,7 +32,7 @@ export function HallStrip() {
           <p className="text-xs uppercase tracking-[0.28em] text-[#f0c14b]">Champion hall</p>
           <h2 className="display mt-1 truncate text-3xl text-white">{user.name}</h2>
           <p className="text-sm text-[#b7aa96]">
-            {user.rank ? `Rank ${user.rank}` : "Unranked"} · {user.wins} wins · {user.winRate}% win rate
+            {user.rank ? `Rank ${user.rank}` : "Unranked"} · {user.wins} wins · {user.bothWins ?? 0} both wins · {user.averagePower ?? "—"} avg power
           </p>
         </div>
       </div>
