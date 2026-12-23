@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 import os
 import sqlite3
 import threading
@@ -8,9 +9,11 @@ from typing import Any
 
 DATA_DIR = Path(__file__).resolve().parents[1] / "data"
 DEFAULT_DB = DATA_DIR / "arena.db"
+RESTORE_PATH = DATA_DIR / "hall_restore.json"
 
 _LOCK = threading.Lock()
 _CONN: sqlite3.Connection | None = None
+_READY = False
 
 
 def db_path() -> Path:
@@ -19,7 +22,7 @@ def db_path() -> Path:
 
 
 def connect() -> sqlite3.Connection:
-    global _CONN
+    global _CONN, _READY
     if _CONN is None:
         path = db_path()
         path.parent.mkdir(parents=True, exist_ok=True)
@@ -27,15 +30,21 @@ def connect() -> sqlite3.Connection:
         _CONN.row_factory = sqlite3.Row
         _CONN.execute("PRAGMA foreign_keys = ON")
         _init(_CONN)
+    if not _READY:
+        _READY = True
+        _hydrate()
+        if apply_restore_seed():
+            persist_hall()
     return _CONN
 
 
 def reset_store() -> None:
-    global _CONN
+    global _CONN, _READY
     with _LOCK:
         if _CONN is not None:
             _CONN.close()
             _CONN = None
+        _READY = False
         path = db_path()
         if path.exists() and os.getenv("DATABASE_PATH"):
             path.unlink()
@@ -80,6 +89,277 @@ def _init(conn: sqlite3.Connection) -> None:
         conn.commit()
 
 
+def _should_restore() -> bool:
+    return os.getenv("HALL_RESTORE") == "1" or os.getenv("RENDER") == "true"
+
+
+def _database_url() -> str | None:
+    raw = (os.getenv("DATABASE_URL") or "").strip()
+    if not raw:
+        return None
+    if raw.startswith("postgres://"):
+        raw = "postgresql://" + raw[len("postgres://") :]
+    if "sslmode=" not in raw:
+        raw += ("&" if "?" in raw else "?") + "sslmode=require"
+    return raw
+
+
+def _snapshot() -> dict[str, Any]:
+    conn = _CONN
+    assert conn is not None
+    users = [dict(row) for row in conn.execute("SELECT * FROM users").fetchall()]
+    matches = [row[0] for row in conn.execute("SELECT match_id FROM recorded_matches").fetchall()]
+    return {"users": users, "recorded_matches": matches}
+
+
+def _load_snapshot(payload: dict[str, Any]) -> None:
+    conn = _CONN
+    assert conn is not None
+    conn.execute("DELETE FROM sessions")
+    conn.execute("DELETE FROM recorded_matches")
+    conn.execute("DELETE FROM users")
+    for user in payload.get("users") or []:
+        conn.execute(
+            """
+            INSERT INTO users (
+                id, email, name, picture, matches, wins, losses, draws,
+                power_sum, both_wins, username_set
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            """,
+            (
+                user["id"],
+                user["email"],
+                user["name"],
+                user.get("picture"),
+                int(user.get("matches") or 0),
+                int(user.get("wins") or 0),
+                int(user.get("losses") or 0),
+                int(user.get("draws") or 0),
+                float(user.get("power_sum") or 0),
+                int(user.get("both_wins") or 0),
+                int(user.get("username_set") or 0),
+            ),
+        )
+    for match_id in payload.get("recorded_matches") or []:
+        conn.execute("INSERT OR IGNORE INTO recorded_matches (match_id) VALUES (?)", (match_id,))
+    conn.commit()
+
+
+def _postgres_payload() -> dict[str, Any] | None:
+    url = _database_url()
+    if not url:
+        return None
+    try:
+        import psycopg
+    except ImportError:
+        return None
+    with psycopg.connect(url) as conn:
+        conn.execute(
+            """
+            CREATE TABLE IF NOT EXISTS hall_snapshot (
+                id INTEGER PRIMARY KEY,
+                payload TEXT NOT NULL,
+                updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+            )
+            """
+        )
+        row = conn.execute("SELECT payload FROM hall_snapshot WHERE id = 1").fetchone()
+        conn.commit()
+    if not row:
+        return None
+    return json.loads(row[0])
+
+
+def _gist_headers() -> dict[str, str]:
+    headers = {"Accept": "application/vnd.github+json"}
+    token = (os.getenv("HALL_GIST_TOKEN") or "").strip()
+    if token:
+        headers["Authorization"] = f"Bearer {token}"
+    return headers
+
+
+def _gist_payload() -> dict[str, Any] | None:
+    gist_id = (os.getenv("HALL_GIST_ID") or "").strip()
+    if not gist_id:
+        return None
+    try:
+        import requests
+    except ImportError:
+        return None
+    response = requests.get(f"https://api.github.com/gists/{gist_id}", headers=_gist_headers(), timeout=20)
+    if response.status_code != 200:
+        return None
+    files = response.json().get("files") or {}
+    content = (files.get("hall.json") or {}).get("content")
+    if not content:
+        return None
+    return json.loads(content)
+
+
+def _hydrate() -> None:
+    payload = None
+    try:
+        payload = _postgres_payload()
+    except Exception:
+        payload = None
+    if payload is None:
+        try:
+            payload = _gist_payload()
+        except Exception:
+            payload = None
+    if not payload:
+        return
+    remote_matches = sum(int(user.get("matches") or 0) for user in payload.get("users") or [])
+    local_matches = 0
+    if _CONN is not None:
+        local_matches = int(_CONN.execute("SELECT COALESCE(SUM(matches), 0) FROM users").fetchone()[0])
+    if remote_matches >= local_matches:
+        _load_snapshot(payload)
+
+
+def persist_hall() -> None:
+    if _CONN is None:
+        return
+    payload = json.dumps(_snapshot())
+    url = _database_url()
+    if url:
+        try:
+            import psycopg
+
+            with psycopg.connect(url) as conn:
+                conn.execute(
+                    """
+                    CREATE TABLE IF NOT EXISTS hall_snapshot (
+                        id INTEGER PRIMARY KEY,
+                        payload TEXT NOT NULL,
+                        updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+                    )
+                    """
+                )
+                conn.execute(
+                    """
+                    INSERT INTO hall_snapshot (id, payload, updated_at)
+                    VALUES (1, %s, NOW())
+                    ON CONFLICT (id) DO UPDATE SET payload = excluded.payload, updated_at = NOW()
+                    """,
+                    (payload,),
+                )
+                conn.commit()
+        except Exception:
+            pass
+    gist_id = (os.getenv("HALL_GIST_ID") or "").strip()
+    token = (os.getenv("HALL_GIST_TOKEN") or "").strip()
+    if gist_id and token:
+        try:
+            import requests
+
+            requests.patch(
+                f"https://api.github.com/gists/{gist_id}",
+                headers=_gist_headers(),
+                json={"files": {"hall.json": {"content": payload}}},
+                timeout=20,
+            )
+        except Exception:
+            pass
+
+
+def apply_restore_seed() -> bool:
+    if not _should_restore() or not RESTORE_PATH.exists() or _CONN is None:
+        return False
+    seed = json.loads(RESTORE_PATH.read_text(encoding="utf-8"))
+    changed = False
+    for user in seed.get("users") or []:
+        row = _CONN.execute("SELECT * FROM users WHERE id = ?", (user["id"],)).fetchone()
+        if row is None:
+            named = _CONN.execute(
+                "SELECT * FROM users WHERE lower(name) = lower(?)",
+                (user["name"],),
+            ).fetchone()
+            row = named
+        if row is not None and int(row["matches"]) >= int(user["matches"]):
+            continue
+        if row is None:
+            _CONN.execute(
+                """
+                INSERT INTO users (
+                    id, email, name, picture, matches, wins, losses, draws,
+                    power_sum, both_wins, username_set
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                (
+                    user["id"],
+                    user["email"],
+                    user["name"],
+                    user.get("picture"),
+                    int(user["matches"]),
+                    int(user["wins"]),
+                    int(user["losses"]),
+                    int(user["draws"]),
+                    float(user.get("power_sum") or 0),
+                    int(user.get("both_wins") or 0),
+                    int(user.get("username_set") or 1),
+                ),
+            )
+        else:
+            _CONN.execute(
+                """
+                UPDATE users SET
+                    matches = ?, wins = ?, losses = ?, draws = ?,
+                    both_wins = ?, username_set = 1
+                WHERE id = ?
+                """,
+                (
+                    int(user["matches"]),
+                    int(user["wins"]),
+                    int(user["losses"]),
+                    int(user["draws"]),
+                    int(user.get("both_wins") or 0),
+                    row["id"],
+                ),
+            )
+        changed = True
+    if changed:
+        _CONN.commit()
+    return changed
+
+
+def _claim_restored_user(user_id: str, name: str) -> None:
+    if _CONN is None:
+        return
+    current = _CONN.execute("SELECT * FROM users WHERE id = ?", (user_id,)).fetchone()
+    if current is None or int(current["matches"]) > 0:
+        return
+    placeholder = _CONN.execute(
+        """
+        SELECT * FROM users
+        WHERE id != ? AND lower(name) = lower(?) AND id LIKE 'restored-%'
+        """,
+        (user_id, name.strip()),
+    ).fetchone()
+    if placeholder is None:
+        return
+    _CONN.execute(
+        """
+        UPDATE users SET
+            matches = ?, wins = ?, losses = ?, draws = ?,
+            power_sum = ?, both_wins = ?, name = ?, username_set = 1
+        WHERE id = ?
+        """,
+        (
+            int(placeholder["matches"]),
+            int(placeholder["wins"]),
+            int(placeholder["losses"]),
+            int(placeholder["draws"]),
+            float(placeholder["power_sum"] or 0),
+            int(placeholder["both_wins"] or 0),
+            placeholder["name"],
+            user_id,
+        ),
+    )
+    _CONN.execute("DELETE FROM users WHERE id = ?", (placeholder["id"],))
+    _CONN.commit()
+
+
 def upsert_google_user(google_sub: str, email: str, name: str, picture: str | None) -> dict[str, Any]:
     conn = connect()
     with _LOCK:
@@ -95,7 +375,9 @@ def upsert_google_user(google_sub: str, email: str, name: str, picture: str | No
             (google_sub, email.strip().lower(), name.strip() or email, picture),
         )
         conn.commit()
+        _claim_restored_user(google_sub, name.strip() or email)
         row = conn.execute("SELECT * FROM users WHERE id = ?", (google_sub,)).fetchone()
+    persist_hall()
     return dict(row)
 
 
@@ -141,18 +423,22 @@ def username_taken(name: str, exclude_id: str | None = None) -> bool:
         """,
         (name.strip(), exclude_id or ""),
     ).fetchone()
-    return row is not None
+    if row is None:
+        return False
+    return not str(row["id"]).startswith("restored-")
 
 
 def set_username(user_id: str, name: str) -> dict[str, Any]:
     conn = connect()
     with _LOCK:
+        _claim_restored_user(user_id, name)
         conn.execute(
             "UPDATE users SET name = ?, username_set = 1 WHERE id = ?",
             (name.strip(), user_id),
         )
         conn.commit()
         row = conn.execute("SELECT * FROM users WHERE id = ?", (user_id,)).fetchone()
+    persist_hall()
     return dict(row)
 
 
@@ -188,6 +474,7 @@ def record_result(user_id: str, outcome: str, average: float | None, both_win: b
             (wins, losses, draws, both, power, user_id),
         )
         conn.commit()
+    persist_hall()
 
 
 def mark_match_recorded(match_id: str) -> None:
@@ -195,3 +482,4 @@ def mark_match_recorded(match_id: str) -> None:
     with _LOCK:
         conn.execute("INSERT OR IGNORE INTO recorded_matches (match_id) VALUES (?)", (match_id,))
         conn.commit()
+    persist_hall()
