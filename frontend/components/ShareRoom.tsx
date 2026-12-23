@@ -74,7 +74,7 @@ export function ShareRoom({ code, autoCopy = false }: { code: string; autoCopy?:
   async function copyCode() {
     try {
       await writeClipboard(code);
-      markCopied();
+      markCopied("Room code copied.");
     } catch {
       setShareNote("Send the invite link so the room code fills in automatically.");
     }
@@ -90,22 +90,22 @@ export function ShareRoom({ code, autoCopy = false }: { code: string; autoCopy?:
   }
 
   return (
-    <div className="panel flex flex-wrap items-center justify-between gap-3 rounded-3xl px-4 py-3">
-      <div>
+    <div className="panel share-room">
+      <div className="min-w-0">
         <p className="text-[10px] uppercase tracking-[0.24em] text-[#b7aa96]">Room code</p>
-        <button onClick={copyCode} className="display text-left text-3xl tracking-[0.28em] text-[#f0c14b]">
+        <button type="button" onClick={copyCode} className="display text-left text-3xl tracking-[0.28em] text-[#f0c14b]">
           {code}
         </button>
-        <button onClick={copyInvite} className="mt-1 block max-w-full truncate text-left text-xs text-[#d8cbb6]">
+        <button type="button" onClick={copyInvite} className="mt-1 block max-w-full truncate text-left text-xs text-[#d8cbb6]">
           {path}
         </button>
-        {shareNote ? <p className="mt-1 text-xs text-[#d8cbb6]">{shareNote}</p> : null}
+        {shareNote ? <p className="mt-2 max-w-md text-xs text-[#d8cbb6]">{shareNote}</p> : null}
       </div>
-      <div className="flex flex-wrap gap-2">
-        <button onClick={copyInvite} className="btn-ghost rounded-full px-4 py-2 text-sm uppercase tracking-[0.14em]">
+      <div className="share-room-actions">
+        <button type="button" onClick={copyInvite} className="btn-ghost rounded-full px-4 py-2 text-sm uppercase tracking-[0.14em]">
           {copied ? "Copied" : "Copy invite"}
         </button>
-        <button onClick={share} className="btn-primary rounded-full px-4 py-2 text-sm uppercase tracking-[0.14em]">
+        <button type="button" onClick={share} className="btn-primary rounded-full px-4 py-2 text-sm uppercase tracking-[0.14em]">
           Share room
         </button>
       </div>

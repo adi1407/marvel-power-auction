@@ -7,7 +7,14 @@ from typing import Any
 
 from fastapi import Header, HTTPException
 
-from app.store import create_session, delete_session, upsert_google_user, user_for_session
+from app.store import (
+    create_session,
+    delete_session,
+    set_username,
+    upsert_google_user,
+    user_for_session,
+    username_taken,
+)
 
 
 def load_local_env() -> None:
@@ -119,7 +126,19 @@ def public_user(user: dict[str, Any], rank: int | None = None) -> dict[str, Any]
         "averagePower": avg_power,
         "rank": rank,
         "ghost": is_ghost_email(user["email"]),
+        "usernameSet": bool(int(user.get("username_set") or 0)),
     }
+
+
+def choose_username(user: dict[str, Any], raw: str) -> dict[str, Any]:
+    import re
+
+    name = " ".join(raw.split())
+    if not re.fullmatch(r"[A-Za-z0-9_ ]{3,20}", name):
+        raise HTTPException(status_code=400, detail="Username must be 3 to 20 letters, numbers, spaces, or underscores")
+    if username_taken(name, user["id"]):
+        raise HTTPException(status_code=409, detail="That username is already taken")
+    return set_username(user["id"], name)
 
 
 def ranked_users() -> list[dict[str, Any]]:

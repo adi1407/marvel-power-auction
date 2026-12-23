@@ -54,6 +54,7 @@ def _init(conn: sqlite3.Connection) -> None:
             losses INTEGER NOT NULL DEFAULT 0,
             draws INTEGER NOT NULL DEFAULT 0,
             power_sum REAL NOT NULL DEFAULT 0,
+            username_set INTEGER NOT NULL DEFAULT 0,
             created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
         );
         CREATE TABLE IF NOT EXISTS sessions (
@@ -69,6 +70,10 @@ def _init(conn: sqlite3.Connection) -> None:
         """
     )
     conn.commit()
+    columns = {row[1] for row in conn.execute("PRAGMA table_info(users)").fetchall()}
+    if "username_set" not in columns:
+        conn.execute("ALTER TABLE users ADD COLUMN username_set INTEGER NOT NULL DEFAULT 0")
+        conn.commit()
 
 
 def upsert_google_user(google_sub: str, email: str, name: str, picture: str | None) -> dict[str, Any]:
@@ -76,11 +81,11 @@ def upsert_google_user(google_sub: str, email: str, name: str, picture: str | No
     with _LOCK:
         conn.execute(
             """
-            INSERT INTO users (id, email, name, picture)
-            VALUES (?, ?, ?, ?)
+            INSERT INTO users (id, email, name, picture, username_set)
+            VALUES (?, ?, ?, ?, 0)
             ON CONFLICT(id) DO UPDATE SET
                 email=excluded.email,
-                name=excluded.name,
+                name=CASE WHEN users.username_set = 1 THEN users.name ELSE excluded.name END,
                 picture=excluded.picture
             """,
             (google_sub, email.strip().lower(), name.strip() or email, picture),
@@ -122,6 +127,29 @@ def delete_session(token: str) -> None:
 def get_user(user_id: str) -> dict[str, Any] | None:
     row = connect().execute("SELECT * FROM users WHERE id = ?", (user_id,)).fetchone()
     return dict(row) if row else None
+
+
+def username_taken(name: str, exclude_id: str | None = None) -> bool:
+    row = connect().execute(
+        """
+        SELECT id FROM users
+        WHERE username_set = 1 AND lower(name) = lower(?) AND id != ?
+        """,
+        (name.strip(), exclude_id or ""),
+    ).fetchone()
+    return row is not None
+
+
+def set_username(user_id: str, name: str) -> dict[str, Any]:
+    conn = connect()
+    with _LOCK:
+        conn.execute(
+            "UPDATE users SET name = ?, username_set = 1 WHERE id = ?",
+            (name.strip(), user_id),
+        )
+        conn.commit()
+        row = conn.execute("SELECT * FROM users WHERE id = ?", (user_id,)).fetchone()
+    return dict(row)
 
 
 def list_users() -> list[dict[str, Any]]:

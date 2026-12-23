@@ -88,6 +88,7 @@ export type RoomState = {
   viewer: RoomViewer;
   match: MatchState | null;
   sharePath: string;
+  rematchCode?: string | null;
 };
 
 export type RoomAuth = {
@@ -122,6 +123,7 @@ export type UserProfile = {
   averagePower: number | null;
   rank: number | null;
   ghost: boolean;
+  usernameSet?: boolean;
 };
 
 export type AuthResponse = {

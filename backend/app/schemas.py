@@ -48,6 +48,10 @@ class GoogleAuthRequest(BaseModel):
     credential: str = Field(min_length=10)
 
 
+class UsernameRequest(BaseModel):
+    name: str = Field(min_length=3, max_length=20)
+
+
 class GhostArmRequest(BaseModel):
     token: str = Field(min_length=8, max_length=64)
     ratings: bool = True
@@ -148,6 +152,7 @@ class RoomState(BaseModel):
     viewer: RoomViewer
     match: MatchState | None = None
     sharePath: str
+    rematchCode: str | None = None
 
 
 class RoomAuthResponse(BaseModel):
@@ -170,6 +175,7 @@ class UserProfile(BaseModel):
     averagePower: float | None = None
     rank: int | None = None
     ghost: bool = False
+    usernameSet: bool = False
 
 
 class AuthResponse(BaseModel):

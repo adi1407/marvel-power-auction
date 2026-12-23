@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { HallStrip } from "@/components/HallStrip";
 
 const RULES = [
   "Each champion starts with $100. Ten heroes from a mixed MCU and comics roster hit the block.",
@@ -14,7 +15,8 @@ const RULES = [
 export default function Home() {
   return (
     <main className="page-shell md:px-8">
-      <p className="text-xs uppercase tracking-[0.42em] text-[#f0c14b]">Two-player draft arena</p>
+      <HallStrip />
+      <p className="hall-kicker text-xs uppercase tracking-[0.42em] text-[#f0c14b]">Two-player draft arena</p>
       <h1 className="display mt-3 text-6xl leading-none text-white md:text-8xl">
         Marvel
         <span className="block text-[#e10600]">Power Auction</span>

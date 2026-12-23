@@ -75,7 +75,7 @@ export function GoogleSignIn() {
 
   return (
     <div className="flex flex-col items-end gap-1">
-      <div ref={buttonRef} />
+      <div ref={buttonRef} className="min-h-9 min-w-[168px]" />
       {error ? <p className="text-xs text-[#ff7a73]">{error}</p> : null}
     </div>
   );

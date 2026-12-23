@@ -1,8 +1,10 @@
 import type { Metadata } from "next";
+import { Suspense } from "react";
 import { Bebas_Neue, Oswald } from "next/font/google";
 import { GoogleTagManager } from "@next/third-parties/google";
 import { GhostPanel } from "@/components/GhostPanel";
 import { SiteHeader } from "@/components/SiteHeader";
+import { UsernameGate } from "@/components/UsernameGate";
 import "./globals.css";
 
 const gtmId =
@@ -41,8 +43,11 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
             />
           </noscript>
         ) : null}
-        <SiteHeader />
+        <Suspense fallback={<header className="site-header" />}>
+          <SiteHeader />
+        </Suspense>
         {children}
+        <UsernameGate />
         <GhostPanel />
       </body>
     </html>

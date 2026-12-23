@@ -54,6 +54,8 @@ class Room:
     spectators: list[Seat] = field(default_factory=list)
     match: Match | None = None
     stats_recorded: bool = False
+    rematch_code: str | None = None
+    rematch_host_token: str | None = None
 
 
 class RoomStore:
@@ -237,7 +239,28 @@ class RoomStore:
             viewer=viewer,
             match=match_state,
             sharePath=f"/join?code={room.code}",
+            rematchCode=room.rematch_code,
         )
+
+    def rematch(self, code: str, token: str, user: dict | None = None) -> RoomAuthResponse:
+        room = self.get(code)
+        if token != room.host_token:
+            raise GameError("Only the host can open a rematch", 403)
+        if room.match is None or room.match.phase != "complete":
+            raise GameError("Finish this draft before a rematch")
+        if room.rematch_code and room.rematch_host_token:
+            next_room = self.get(room.rematch_code)
+            return RoomAuthResponse(
+                room=self.view(next_room, room.rematch_host_token),
+                token=room.rematch_host_token,
+                role="player",
+                playerId="p1",
+            )
+        rival = room.player2.name if room.mode == "local" and room.player2 else None
+        created = self.create(room.mode, room.player1.name, rival, user)
+        room.rematch_code = created.room.code
+        room.rematch_host_token = created.token
+        return created
 
     def _peek_for(self, room: Room, viewer: RoomViewer) -> tuple[bool, bool]:
         if room.match is None:

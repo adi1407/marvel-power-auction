@@ -1,10 +1,11 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { MarvelCard } from "@/components/MarvelCard";
-import { getVerdict } from "@/lib/api";
-import type { PublicPlayer, Verdict } from "@/lib/types";
+import { getRoom, getVerdict, joinRoom, rematchRoom, saveSeat, readSeat } from "@/lib/api";
+import type { PublicPlayer, RoomState, Verdict } from "@/lib/types";
 
 function RosterColumn({
   player,
@@ -48,8 +49,11 @@ function RosterColumn({
 }
 
 export function ResultView({ matchId }: { matchId: string }) {
+  const router = useRouter();
   const [verdict, setVerdict] = useState<Verdict | null>(null);
+  const [room, setRoom] = useState<RoomState | null>(null);
   const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
 
   useEffect(() => {
     getVerdict(matchId)
@@ -57,12 +61,59 @@ export function ResultView({ matchId }: { matchId: string }) {
       .catch((err) => setError(err instanceof Error ? err.message : "Verdict unavailable"));
   }, [matchId]);
 
-  if (error) {
+  useEffect(() => {
+    const token = readSeat(matchId);
+    let cancelled = false;
+    function tick() {
+      getRoom(matchId, token)
+        .then((next) => {
+          if (!cancelled) setRoom(next);
+        })
+        .catch(() => undefined);
+    }
+    tick();
+    const timer = window.setInterval(tick, 2000);
+    return () => {
+      cancelled = true;
+      window.clearInterval(timer);
+    };
+  }, [matchId]);
+
+  async function openRematch() {
+    const token = readSeat(matchId);
+    if (!token) {
+      setError("This seat expired. Create a new room from Play.");
+      return;
+    }
+    setBusy(true);
+    setError("");
+    try {
+      if (room?.viewer.isHost) {
+        const created = await rematchRoom(matchId, token);
+        saveSeat(created.room.code, created.token);
+        router.push(`/room/${created.room.code}`);
+        return;
+      }
+      if (room?.rematchCode && room.viewer.name) {
+        const joined = await joinRoom(room.rematchCode, room.viewer.name, room.viewer.role ?? "player");
+        saveSeat(joined.room.code, joined.token);
+        router.push(`/room/${joined.room.code}`);
+        return;
+      }
+      setError("Waiting for the host to open the rematch.");
+      setBusy(false);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not open the rematch");
+      setBusy(false);
+    }
+  }
+
+  if (error && !verdict) {
     return (
-      <main className="mx-auto max-w-xl px-5 py-16">
+      <main className="page-shell max-w-xl">
         <p className="text-[#ff7a73]">{error}</p>
         <Link href="/play" className="mt-4 inline-block text-[#f0c14b]">
-          Draft again
+          Create a new room
         </Link>
       </main>
     );
@@ -74,6 +125,8 @@ export function ResultView({ matchId }: { matchId: string }) {
 
   const p1 = verdict.players.find((player) => player.id === "p1")!;
   const p2 = verdict.players.find((player) => player.id === "p2")!;
+  const canRematch = Boolean(room?.viewer.isHost || room?.rematchCode);
+  const rematchLabel = room?.viewer.isHost ? "Rematch" : room?.rematchCode ? "Join rematch" : "Waiting for rematch";
 
   return (
     <main className="page-shell">
@@ -92,14 +145,33 @@ export function ResultView({ matchId }: { matchId: string }) {
           ))}
         </ul>
       </section>
-      <div className="mt-8 flex flex-wrap gap-3">
-        <Link href="/play" className="btn-primary rounded-full px-7 py-3 uppercase tracking-[0.18em]">
-          Draft again
-        </Link>
-        <Link href="/" className="btn-ghost rounded-full px-7 py-3 uppercase tracking-[0.18em]">
-          Return to hall
-        </Link>
-      </div>
+      {error ? <p className="mt-4 text-[#ff7a73]">{error}</p> : null}
+      <section className="panel mt-8 rounded-3xl p-6">
+        <p className="text-xs uppercase tracking-[0.28em] text-[#f0c14b]">After the battle</p>
+        <h2 className="display mt-2 text-4xl text-white">Rematch or open a new room</h2>
+        <p className="mt-2 text-[#d8cbb6]">
+          The host can start a rematch from here. Creating another room no longer needs a page refresh.
+        </p>
+        <div className="result-actions mt-5">
+          <button
+            type="button"
+            disabled={busy || (!room?.viewer.isHost && !room?.rematchCode)}
+            onClick={() => void openRematch()}
+            className="btn-primary rounded-full px-7 py-3 uppercase tracking-[0.18em] disabled:opacity-50"
+          >
+            {busy ? "Opening rematch..." : rematchLabel}
+          </button>
+          <Link href="/play" className="btn-ghost rounded-full px-7 py-3 uppercase tracking-[0.18em]">
+            Create a new room
+          </Link>
+          <Link href="/" className="btn-ghost rounded-full px-7 py-3 uppercase tracking-[0.18em]">
+            Return to hall
+          </Link>
+        </div>
+        {!canRematch && room && !room.viewer.isHost ? (
+          <p className="mt-3 text-sm text-[#b7aa96]">The host can open a rematch. This page updates when the new room is ready.</p>
+        ) : null}
+      </section>
     </main>
   );
 }

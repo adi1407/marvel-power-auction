@@ -8,6 +8,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from app.auth import (
     current_user,
     load_local_env,
+    choose_username,
     login_google,
     logout,
     profile_for,
@@ -33,6 +34,7 @@ from app.schemas import (
     RoomState,
     TokenRequest,
     TossRequest,
+    UsernameRequest,
     UserProfile,
     VerdictResponse,
 )
@@ -97,9 +99,23 @@ def me(authorization: str | None = Header(default=None)) -> UserProfile:
     return UserProfile.model_validate(profile)
 
 
+@app.post("/me/username", response_model=UserProfile)
+def update_username(payload: UsernameRequest, authorization: str | None = Header(default=None)) -> UserProfile:
+    user = require_user(authorization)
+    updated = choose_username(user, payload.name)
+    profile = profile_for(updated["id"]) or public_user(updated)
+    return UserProfile.model_validate(profile)
+
+
+def _public_profile(item: dict) -> UserProfile:
+    cleaned = dict(item)
+    cleaned["email"] = ""
+    return UserProfile.model_validate(cleaned)
+
+
 @app.get("/leaderboard", response_model=list[UserProfile])
 def leaderboard() -> list[UserProfile]:
-    return [UserProfile.model_validate(item) for item in ranked_users()]
+    return [_public_profile(item) for item in ranked_users()]
 
 
 @app.get("/profiles/{user_id}", response_model=UserProfile)
@@ -107,7 +123,7 @@ def profile(user_id: str) -> UserProfile:
     found = profile_for(user_id)
     if not found:
         raise HTTPException(status_code=404, detail="Profile not found")
-    return UserProfile.model_validate(found)
+    return _public_profile(found)
 
 
 @app.get("/characters", response_model=list[PublicCharacter])
@@ -175,6 +191,15 @@ def get_room(code: str, token: str | None = Query(default=None)) -> RoomState:
     try:
         room = ROOMS.get(code)
         return ROOMS.view(room, token)
+    except GameError as exc:
+        _raise(exc)
+        raise
+
+
+@app.post("/rooms/{code}/rematch", response_model=RoomAuthResponse)
+def rematch_room(code: str, payload: TokenRequest, authorization: str | None = Header(default=None)) -> RoomAuthResponse:
+    try:
+        return ROOMS.rematch(code, payload.token, current_user(authorization))
     except GameError as exc:
         _raise(exc)
         raise

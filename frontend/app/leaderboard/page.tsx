@@ -3,13 +3,16 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { getLeaderboard } from "@/lib/api";
+import { readUser } from "@/lib/auth";
 import type { UserProfile } from "@/lib/types";
 
 export default function LeaderboardPage() {
   const [rows, setRows] = useState<UserProfile[] | null>(null);
   const [error, setError] = useState("");
+  const [me, setMe] = useState<string | null>(null);
 
   useEffect(() => {
+    setMe(readUser()?.id ?? null);
     getLeaderboard()
       .then(setRows)
       .catch((err) => setError(err instanceof Error ? err.message : "Leaderboard unavailable"));
@@ -36,11 +39,17 @@ export default function LeaderboardPage() {
           </thead>
           <tbody>
             {(rows ?? []).map((row) => (
-              <tr key={row.id}>
+              <tr key={row.id} className={row.id === me ? "is-me" : undefined}>
                 <td>{row.rank ?? "—"}</td>
                 <td>
-                  <Link href={`/profile?id=${encodeURIComponent(row.id)}`} className="text-white">
-                    {row.name}
+                  <Link href={`/profile?id=${encodeURIComponent(row.id)}`} className="rank-champion">
+                    {row.picture ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img src={row.picture} alt="" className="h-8 w-8 rounded-full object-cover" />
+                    ) : (
+                      <span className="grid h-8 w-8 place-items-center rounded-full bg-[#e10600] text-xs">{row.name.slice(0, 1)}</span>
+                    )}
+                    <span>{row.name}</span>
                   </Link>
                 </td>
                 <td>{row.wins}</td>
@@ -52,7 +61,14 @@ export default function LeaderboardPage() {
             ))}
           </tbody>
         </table>
-        {rows && rows.length === 0 ? <p className="mt-4 text-[#b7aa96]">No signed-in champions yet.</p> : null}
+        {rows && rows.length === 0 ? (
+          <div className="px-2 py-6">
+            <p className="text-[#b7aa96]">No signed-in champions yet. Sign in, lock a username, and finish a draft to claim the first rank.</p>
+            <Link href="/play" className="btn-primary mt-4 rounded-full px-5 py-2 text-sm uppercase tracking-[0.16em]">
+              Start a draft
+            </Link>
+          </div>
+        ) : null}
         {!rows && !error ? <p className="mt-4 text-[#f0c14b]">Reading the standings...</p> : null}
       </section>
     </main>

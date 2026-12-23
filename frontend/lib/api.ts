@@ -73,6 +73,13 @@ export function getProfile(id: string) {
   return request<UserProfile>(`/profiles/${encodeURIComponent(id)}`);
 }
 
+export function updateUsername(name: string) {
+  return request<UserProfile>("/me/username", {
+    method: "POST",
+    body: JSON.stringify({ name }),
+  });
+}
+
 export function createRoom(mode: RoomMode, player1: string, player2?: string) {
   return request<RoomAuth>("/rooms", {
     method: "POST",
@@ -90,6 +97,13 @@ export function joinRoom(code: string, name: string, seat: SeatRole) {
 export function getRoom(code: string, token?: string | null) {
   const query = token ? `?token=${encodeURIComponent(token)}` : "";
   return request<RoomState>(`/rooms/${code.toUpperCase()}${query}`);
+}
+
+export function rematchRoom(code: string, token: string) {
+  return request<RoomAuth>(`/rooms/${code.toUpperCase()}/rematch`, {
+    method: "POST",
+    body: JSON.stringify({ token }),
+  });
 }
 
 export function startRoom(code: string, token: string) {

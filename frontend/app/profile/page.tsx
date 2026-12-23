@@ -2,24 +2,76 @@
 
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { Suspense, useEffect, useState } from "react";
-import { getMe, getProfile } from "@/lib/api";
-import { readUser } from "@/lib/auth";
+import { FormEvent, Suspense, useEffect, useState } from "react";
+import { getMe, getProfile, updateUsername } from "@/lib/api";
+import { readSession, readUser, saveAuth } from "@/lib/auth";
 import type { UserProfile } from "@/lib/types";
 
 function ProfileBody() {
   const params = useSearchParams();
   const requested = params.get("id");
   const [user, setUser] = useState<UserProfile | null>(null);
+  const [mine, setMine] = useState(false);
+  const [editing, setEditing] = useState(false);
+  const [draft, setDraft] = useState("");
   const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [signedOut, setSignedOut] = useState(false);
 
   useEffect(() => {
     const local = readUser();
-    const load = requested ? getProfile(requested) : local ? getMe() : Promise.reject(new Error("Sign in with Google to open your profile"));
-    load.then(setUser).catch((err) => setError(err instanceof Error ? err.message : "Profile unavailable"));
+    const own = !requested || requested === local?.id;
+    setMine(Boolean(own && local));
+    setSignedOut(!requested && !local);
+    if (!requested && !local) return;
+    const load = requested ? getProfile(requested) : getMe();
+    load
+      .then((profile) => {
+        setUser(profile);
+        setDraft(profile.name);
+      })
+      .catch((err) => setError(err instanceof Error ? err.message : "Profile unavailable"));
   }, [requested]);
 
-  if (error) {
+  async function saveName(event: FormEvent) {
+    event.preventDefault();
+    const token = readSession();
+    if (!token) return;
+    setBusy(true);
+    setError("");
+    try {
+      const profile = await updateUsername(draft);
+      saveAuth(token, profile);
+      setUser(profile);
+      setEditing(false);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not update username");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  if (signedOut) {
+    return (
+      <main className="page-shell max-w-2xl">
+        <p className="text-xs uppercase tracking-[0.32em] text-[#f0c14b]">Champion dashboard</p>
+        <h1 className="display mt-2 text-6xl text-white">Sign in to claim the hall</h1>
+        <p className="mt-3 text-[#d8cbb6]">
+          Google sign-in opens your dashboard, locks a username once, and tracks wins on the leaderboard.
+        </p>
+        <div className="mt-8 flex flex-wrap gap-3">
+          <Link href="/play" className="btn-primary rounded-full px-6 py-3 uppercase tracking-[0.16em]">
+            Start a draft
+          </Link>
+          <Link href="/leaderboard" className="btn-ghost rounded-full px-6 py-3 uppercase tracking-[0.16em]">
+            View ranks
+          </Link>
+        </div>
+      </main>
+    );
+  }
+
+  if (error && !user) {
     return (
       <main className="page-shell">
         <p className="text-[#ff7a73]">{error}</p>
@@ -31,7 +83,7 @@ function ProfileBody() {
   }
 
   if (!user) {
-    return <main className="grid flex-1 place-items-center text-[#f0c14b]">Reading the profile...</main>;
+    return <main className="grid flex-1 place-items-center text-[#f0c14b]">Reading the dashboard...</main>;
   }
 
   const stats = [
@@ -39,25 +91,66 @@ function ProfileBody() {
     ["Wins", user.wins],
     ["Losses", user.losses],
     ["Draws", user.draws],
-    ["Matches", user.matches],
     ["Win rate", `${user.winRate}%`],
     ["Avg power", user.averagePower ?? "—"],
   ];
 
   return (
     <main className="page-shell">
-      <p className="text-xs uppercase tracking-[0.32em] text-[#f0c14b]">Champion profile</p>
-      <div className="mt-4 flex flex-wrap items-center gap-4">
-        {user.picture ? (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img src={user.picture} alt="" className="h-20 w-20 rounded-full object-cover" />
-        ) : null}
-        <div>
-          <h1 className="display text-5xl text-white md:text-7xl">{user.name}</h1>
-          <p className="text-[#d8cbb6]">{user.email}</p>
+      <section className="dash-hero panel">
+        <div className="dash-identity">
+          {user.picture ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={user.picture} alt="" className="h-24 w-24 rounded-full object-cover ring-2 ring-[#f0c14b]/50" />
+          ) : (
+            <span className="grid h-24 w-24 place-items-center rounded-full bg-[#e10600] text-4xl">{user.name.slice(0, 1)}</span>
+          )}
+          <div className="min-w-0 flex-1">
+            <p className="text-xs uppercase tracking-[0.32em] text-[#f0c14b]">Champion dashboard</p>
+            <h1 className="display mt-1 text-5xl text-white md:text-7xl">{user.name}</h1>
+            <p className="mt-1 text-[#d8cbb6]">
+              {user.rank ? `Hall rank ${user.rank}` : "Unranked until the first signed-in draft"} · {user.matches} matches
+            </p>
+            {mine && user.email ? <p className="truncate text-sm text-[#b7aa96]">{user.email}</p> : null}
+          </div>
         </div>
-      </div>
-      <section className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        {mine ? (
+          <div className="dash-actions">
+            <Link href="/play" className="btn-primary rounded-full px-6 py-3 uppercase tracking-[0.16em]">
+              Start a draft
+            </Link>
+            <Link href="/join" className="btn-ghost rounded-full px-6 py-3 uppercase tracking-[0.16em]">
+              Join a room
+            </Link>
+            <Link href="/leaderboard" className="btn-ghost rounded-full px-6 py-3 uppercase tracking-[0.16em]">
+              View ranks
+            </Link>
+            <button type="button" onClick={() => setEditing((value) => !value)} className="btn-ghost rounded-full px-6 py-3 uppercase tracking-[0.16em]">
+              {editing ? "Cancel edit" : "Edit username"}
+            </button>
+          </div>
+        ) : (
+          <div className="dash-actions">
+            <Link href="/leaderboard" className="btn-ghost rounded-full px-6 py-3 uppercase tracking-[0.16em]">
+              Back to ranks
+            </Link>
+          </div>
+        )}
+        {mine && editing ? (
+          <form onSubmit={saveName} className="grid gap-3 md:grid-cols-[1fr_auto]">
+            <input value={draft} onChange={(event) => setDraft(event.target.value)} maxLength={20} className="field-input" />
+            <button type="submit" disabled={busy} className="btn-primary rounded-full px-6 py-3 uppercase tracking-[0.16em] disabled:opacity-60">
+              {busy ? "Saving..." : "Save username"}
+            </button>
+          </form>
+        ) : null}
+        {mine ? (
+          <p className="text-sm text-[#b7aa96]">Username is chosen once, then stays editable from this dashboard.</p>
+        ) : null}
+        {error ? <p className="text-[#ff7a73]">{error}</p> : null}
+      </section>
+
+      <section className="dash-stats mt-6">
         {stats.map(([label, value]) => (
           <div key={label} className="panel rounded-3xl p-5">
             <p className="text-xs uppercase tracking-[0.2em] text-[#b7aa96]">{label}</p>
@@ -65,13 +158,25 @@ function ProfileBody() {
           </div>
         ))}
       </section>
+
+      {mine ? (
+        <section className="panel mt-6 rounded-3xl p-6">
+          <h2 className="display text-4xl text-white">Hall notes</h2>
+          <div className="gold-line my-4" />
+          <ul className="space-y-3 text-[#e8dcc8]">
+            <li>Signed-in drafts count toward rank, wins, and average power.</li>
+            <li>After a verdict, the host can open a rematch without leaving the result.</li>
+            <li>Need another room later? Play is ready again as soon as you return, with no refresh.</li>
+          </ul>
+        </section>
+      ) : null}
     </main>
   );
 }
 
 export default function ProfilePage() {
   return (
-    <Suspense fallback={<main className="grid flex-1 place-items-center text-[#f0c14b]">Reading the profile...</main>}>
+    <Suspense fallback={<main className="grid flex-1 place-items-center text-[#f0c14b]">Reading the dashboard...</main>}>
       <ProfileBody />
     </Suspense>
   );

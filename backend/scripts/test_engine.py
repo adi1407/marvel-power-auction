@@ -22,6 +22,7 @@ from app.pack import draw_balanced_pack
 from app.records import record_room_result
 from app.rooms import ROOMS
 from app.roster import load_roster
+from app.auth import choose_username, public_user
 from app.store import get_user, upsert_google_user
 from app.verdict import build_verdict
 
@@ -192,6 +193,20 @@ def main() -> None:
     called_room = ROOMS.decide_toss(ghost_code, ghost_room.token, "p2", None)
     assert called_room.match is not None
     assert called_room.match.tossWinner == "p2"
+
+    named = choose_username(other_user, "IronChamp")
+    assert named["name"] == "IronChamp"
+    assert public_user(named)["usernameSet"] is True
+    again = upsert_google_user("other-sub", "steve@example.com", "Steve From Google", None)
+    assert again["name"] == "IronChamp"
+
+    rematch_room = ROOMS.create("local", "Tony", "Steve")
+    rematch_started = ROOMS.start(rematch_room.room.code, rematch_room.token)
+    finish_room(rematch_room.room.code, rematch_room.token, rematch_room.token)
+    opened = ROOMS.rematch(rematch_room.room.code, rematch_room.token)
+    assert opened.room.code != rematch_room.room.code
+    assert ROOMS.view(ROOMS.get(rematch_room.room.code), rematch_room.token).rematchCode == opened.room.code
+    assert rematch_started.match is not None
 
     stats_host = upsert_google_user("stats-host", "host@example.com", "Host", None)
     stats_rival = upsert_google_user("stats-rival", "rival@example.com", "Rival", None)

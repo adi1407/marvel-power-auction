@@ -432,7 +432,7 @@ export function MatchArena({ roomCode }: { roomCode: string }) {
   if (room.status === "lobby" || !match) {
     const rivalReady = room.players.find((seat) => seat.playerId === "p2")?.filled;
     return (
-      <main className="mx-auto flex w-full max-w-2xl flex-1 flex-col gap-5 px-5 py-10">
+      <main className="page-shell max-w-2xl gap-5">
         <Link href="/" className="text-sm uppercase tracking-[0.24em] text-[#f0c14b]">
           Back to hall
         </Link>
@@ -469,6 +469,9 @@ export function MatchArena({ roomCode }: { roomCode: string }) {
           )}
           {error ? <p className="mt-3 text-[#ff7a73]">{error}</p> : null}
         </section>
+        <Link href="/play" className="btn-ghost rounded-full px-6 py-3 text-center uppercase tracking-[0.16em]">
+          Create another room
+        </Link>
       </main>
     );
   }

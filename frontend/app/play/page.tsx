@@ -1,18 +1,39 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { FormEvent, useState } from "react";
+import { usePathname, useRouter } from "next/navigation";
+import { FormEvent, useEffect, useState } from "react";
 import { createRoom, saveSeat } from "@/lib/api";
+import { readUser } from "@/lib/auth";
 import { invitePath } from "@/lib/roomCode";
 
 export default function PlayPage() {
   const router = useRouter();
+  const pathname = usePathname();
   const [player1, setPlayer1] = useState("Player One");
   const [player2, setPlayer2] = useState("Player Two");
   const [host, setHost] = useState("Player One");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    const user = readUser();
+    if (user?.name) {
+      setPlayer1(user.name);
+      setHost(user.name);
+    }
+    setBusy(false);
+    setError("");
+    function reset() {
+      setBusy(false);
+    }
+    window.addEventListener("pageshow", reset);
+    window.addEventListener("focus", reset);
+    return () => {
+      window.removeEventListener("pageshow", reset);
+      window.removeEventListener("focus", reset);
+    };
+  }, [pathname]);
 
   async function startLocal(event: FormEvent) {
     event.preventDefault();
@@ -52,31 +73,21 @@ export default function PlayPage() {
       <Link href="/" className="text-sm uppercase tracking-[0.24em] text-[#f0c14b]">
         Back to hall
       </Link>
-      <h1 className="display mt-4 text-6xl text-white">Enter the arena</h1>
+      <p className="mt-5 text-xs uppercase tracking-[0.32em] text-[#f0c14b]">Create a draft</p>
+      <h1 className="display mt-2 text-6xl text-white">Enter the arena</h1>
       <p className="mt-3 text-[#d8cbb6]">
-        Play on one screen, or open a room code for another device. Two champions draft. Up to three spectators can watch.
-        Card ratings and hidden forms stay sealed until the verdict.
+        Open a same-device draft, or create a room code for another device. Joining an invite stays on the Join page.
       </p>
 
       <form onSubmit={startLocal} className="panel mt-8 space-y-5 rounded-3xl p-6">
         <h2 className="display text-3xl text-white">Same device</h2>
         <label className="block">
           <span className="text-xs uppercase tracking-[0.24em] text-[#b7aa96]">Champion One</span>
-          <input
-            value={player1}
-            onChange={(event) => setPlayer1(event.target.value)}
-            maxLength={24}
-            className="mt-2 w-full rounded-2xl border border-white/10 bg-black/40 px-4 py-3 text-lg outline-none focus:border-[#f0c14b]"
-          />
+          <input value={player1} onChange={(event) => setPlayer1(event.target.value)} maxLength={24} className="field-input mt-2" />
         </label>
         <label className="block">
           <span className="text-xs uppercase tracking-[0.24em] text-[#b7aa96]">Champion Two</span>
-          <input
-            value={player2}
-            onChange={(event) => setPlayer2(event.target.value)}
-            maxLength={24}
-            className="mt-2 w-full rounded-2xl border border-white/10 bg-black/40 px-4 py-3 text-lg outline-none focus:border-[#f0c14b]"
-          />
+          <input value={player2} onChange={(event) => setPlayer2(event.target.value)} maxLength={24} className="field-input mt-2" />
         </label>
         <button type="submit" disabled={busy} className="btn-primary w-full rounded-full py-3 text-lg uppercase tracking-[0.18em] disabled:opacity-60">
           {busy ? "Opening the room..." : "Deal on this device"}
@@ -87,21 +98,20 @@ export default function PlayPage() {
         <h2 className="display text-3xl text-white">Different devices</h2>
         <label className="block">
           <span className="text-xs uppercase tracking-[0.24em] text-[#b7aa96]">Your champion name</span>
-          <input
-            value={host}
-            onChange={(event) => setHost(event.target.value)}
-            maxLength={24}
-            className="mt-2 w-full rounded-2xl border border-white/10 bg-black/40 px-4 py-3 text-lg outline-none focus:border-[#f0c14b]"
-          />
+          <input value={host} onChange={(event) => setHost(event.target.value)} maxLength={24} className="field-input mt-2" />
         </label>
         <button type="submit" disabled={busy} className="btn-ghost w-full rounded-full py-3 text-lg uppercase tracking-[0.18em] disabled:opacity-60">
           Create a room code
         </button>
       </form>
 
-      <Link href="/join" className="btn-ghost mt-5 rounded-full py-3 text-center text-lg uppercase tracking-[0.18em]">
-        Join with a code
-      </Link>
+      <p className="mt-5 text-sm text-[#b7aa96]">
+        Have a room code already?{" "}
+        <Link href="/join" className="text-[#f0c14b]">
+          Open the join gate
+        </Link>
+        .
+      </p>
       {error ? <p className="mt-4 text-[#ff7a73]">{error}</p> : null}
     </main>
   );

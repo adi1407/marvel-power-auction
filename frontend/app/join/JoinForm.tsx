@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { FormEvent, useEffect, useRef, useState } from "react";
 import { joinRoom, saveSeat } from "@/lib/api";
+import { readUser } from "@/lib/auth";
 import { extractRoomCode } from "@/lib/roomCode";
 import type { SeatRole } from "@/lib/types";
 
@@ -20,6 +21,11 @@ export function JoinForm({ initialCode }: { initialCode: string }) {
   const [busy, setBusy] = useState(false);
   const code = draft ?? (linkedCode || autoCode);
   const codeReady = code.length === 6;
+
+  useEffect(() => {
+    const user = readUser();
+    if (user?.name) setName(user.name);
+  }, []);
 
   useEffect(() => {
     if (linkedCode || draft) return;
@@ -61,12 +67,13 @@ export function JoinForm({ initialCode }: { initialCode: string }) {
 
   return (
     <main className="page-shell max-w-xl">
-      <Link href="/play" className="text-sm uppercase tracking-[0.24em] text-[#f0c14b]">
-        Back to arena
+      <Link href="/" className="text-sm uppercase tracking-[0.24em] text-[#f0c14b]">
+        Back to hall
       </Link>
-      <h1 className="display mt-4 text-6xl text-white">Join a room</h1>
+      <p className="mt-5 text-xs uppercase tracking-[0.32em] text-[#f0c14b]">Invite gate</p>
+      <h1 className="display mt-2 text-6xl text-white">Join a room</h1>
       <p className="mt-3 text-[#d8cbb6]">
-        The room code fills in from the invite link. Two champions play. If those seats are taken, enter as one of three spectators.
+        Enter the room code from the invite. Join as a champion, or watch if both seats are taken.
       </p>
       <form
         onSubmit={onSubmit}
@@ -89,7 +96,7 @@ export function JoinForm({ initialCode }: { initialCode: string }) {
             autoCapitalize="characters"
             autoCorrect="off"
             spellCheck={false}
-            className="mt-2 w-full rounded-2xl border border-white/10 bg-black/40 px-4 py-3 text-lg tracking-[0.28em] outline-none focus:border-[#f0c14b]"
+            className="field-input mt-2 tracking-[0.28em]"
           />
           {codeReady && draft === null ? (
             <span className="mt-2 block text-sm text-[#f0c14b]">Room code filled in automatically.</span>
@@ -102,20 +109,20 @@ export function JoinForm({ initialCode }: { initialCode: string }) {
             value={name}
             onChange={(event) => setName(event.target.value)}
             maxLength={24}
-            className="mt-2 w-full rounded-2xl border border-white/10 bg-black/40 px-4 py-3 text-lg outline-none focus:border-[#f0c14b]"
+            className="field-input mt-2"
           />
         </label>
-        <div className="flex gap-3">
-          <button type="button" onClick={() => setSeat("player")} className={`flex-1 rounded-full py-3 uppercase tracking-[0.14em] ${seat === "player" ? "btn-primary" : "btn-ghost"}`}>
-            Play
+        <div className="grid grid-cols-2 gap-3">
+          <button type="button" onClick={() => setSeat("player")} className={`rounded-full py-3 uppercase tracking-[0.14em] ${seat === "player" ? "btn-primary" : "btn-ghost"}`}>
+            Join
           </button>
-          <button type="button" onClick={() => setSeat("spectator")} className={`flex-1 rounded-full py-3 uppercase tracking-[0.14em] ${seat === "spectator" ? "btn-primary" : "btn-ghost"}`}>
-            Spectate
+          <button type="button" onClick={() => setSeat("spectator")} className={`rounded-full py-3 uppercase tracking-[0.14em] ${seat === "spectator" ? "btn-primary" : "btn-ghost"}`}>
+            Watch
           </button>
         </div>
         {error ? <p className="text-[#ff7a73]">{error}</p> : null}
-        <button type="submit" disabled={busy || !codeReady} className="btn-primary w-full rounded-full py-3 uppercase tracking-[0.16em] disabled:opacity-60">
-          {busy ? "Joining..." : "Enter room"}
+        <button type="submit" disabled={busy || !codeReady || !name.trim()} className="btn-primary w-full rounded-full py-3 uppercase tracking-[0.16em] disabled:opacity-60">
+          {busy ? "Joining..." : seat === "spectator" ? "Join as spectator" : "Join room"}
         </button>
       </form>
     </main>
