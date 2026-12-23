@@ -219,6 +219,22 @@ def _hydrate() -> None:
         _load_snapshot(payload)
 
 
+def hall_persist_status() -> dict[str, Any]:
+    url = _database_url()
+    if url:
+        try:
+            payload = _postgres_payload()
+            return {
+                "hallStore": "postgres",
+                "hallSnapshot": bool(payload),
+            }
+        except Exception:
+            return {"hallStore": "postgres-error", "hallSnapshot": False}
+    if (os.getenv("HALL_GIST_ID") or "").strip():
+        return {"hallStore": "gist", "hallSnapshot": bool(_gist_payload())}
+    return {"hallStore": "disk", "hallSnapshot": False}
+
+
 def persist_hall() -> None:
     if _CONN is None:
         return
@@ -349,7 +365,7 @@ def apply_restore_seed() -> bool:
                 """
                 UPDATE users SET
                     matches = ?, wins = ?, losses = ?, draws = ?,
-                    both_wins = ?, username_set = 1
+                    power_sum = ?, both_wins = ?, username_set = 1
                 WHERE id = ?
                 """,
                 (
@@ -357,6 +373,7 @@ def apply_restore_seed() -> bool:
                     int(user["wins"]),
                     int(user["losses"]),
                     int(user["draws"]),
+                    float(user.get("power_sum") or 0),
                     int(user.get("both_wins") or 0),
                     row["id"],
                 ),
