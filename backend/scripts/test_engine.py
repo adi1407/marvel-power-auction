@@ -336,7 +336,7 @@ def main() -> None:
     assert ordered == ["rank-b", "rank-a", "rank-c"]
 
     os.environ["HALL_RESTORE"] = "1"
-    from app.store import apply_restore_seed, connect, persist_hall, reset_store
+    from app.store import apply_restore_seed, connect, persist_hall, repair_restored_power, reset_store
 
     reset_store()
     connect()
@@ -344,7 +344,20 @@ def main() -> None:
     restored_adi = get_user("104175541125715010585")
     restored_jiv = get_user("restored-jivanshu")
     assert restored_adi is not None and restored_adi["wins"] == 5 and restored_adi["matches"] == 5
+    assert restored_adi["power_sum"] == 326.5
     assert restored_jiv is not None and restored_jiv["losses"] == 5 and restored_jiv["matches"] == 5
+
+    conn = connect()
+    conn.execute(
+        "UPDATE users SET matches = 9, wins = 9, both_wins = 4, power_sum = 261 WHERE id = ?",
+        ("104175541125715010585",),
+    )
+    conn.commit()
+    assert repair_restored_power()
+    repaired_adi = get_user("104175541125715010585")
+    assert repaired_adi is not None
+    assert round(float(repaired_adi["power_sum"]) / 9, 1) == 65.2
+    assert not repair_restored_power()
     claimed = upsert_google_user("jiv-sub", "jiv@example.com", "Jivanshu", None)
     assert claimed["losses"] == 5
     assert get_user("restored-jivanshu") is None
