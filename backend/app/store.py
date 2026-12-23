@@ -54,6 +54,7 @@ def _init(conn: sqlite3.Connection) -> None:
             losses INTEGER NOT NULL DEFAULT 0,
             draws INTEGER NOT NULL DEFAULT 0,
             power_sum REAL NOT NULL DEFAULT 0,
+            both_wins INTEGER NOT NULL DEFAULT 0,
             username_set INTEGER NOT NULL DEFAULT 0,
             created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
         );
@@ -73,6 +74,9 @@ def _init(conn: sqlite3.Connection) -> None:
     columns = {row[1] for row in conn.execute("PRAGMA table_info(users)").fetchall()}
     if "username_set" not in columns:
         conn.execute("ALTER TABLE users ADD COLUMN username_set INTEGER NOT NULL DEFAULT 0")
+        conn.commit()
+    if "both_wins" not in columns:
+        conn.execute("ALTER TABLE users ADD COLUMN both_wins INTEGER NOT NULL DEFAULT 0")
         conn.commit()
 
 
@@ -162,10 +166,11 @@ def match_recorded(match_id: str) -> bool:
     return row is not None
 
 
-def record_result(user_id: str, outcome: str, average: float | None) -> None:
+def record_result(user_id: str, outcome: str, average: float | None, both_win: bool = False) -> None:
     wins = 1 if outcome == "win" else 0
     losses = 1 if outcome == "loss" else 0
     draws = 1 if outcome == "draw" else 0
+    both = 1 if both_win and outcome == "win" else 0
     power = float(average or 0)
     conn = connect()
     with _LOCK:
@@ -176,10 +181,11 @@ def record_result(user_id: str, outcome: str, average: float | None) -> None:
                 wins = wins + ?,
                 losses = losses + ?,
                 draws = draws + ?,
+                both_wins = both_wins + ?,
                 power_sum = power_sum + ?
             WHERE id = ?
             """,
-            (wins, losses, draws, power, user_id),
+            (wins, losses, draws, both, power, user_id),
         )
         conn.commit()
 
