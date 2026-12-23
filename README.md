@@ -1,6 +1,6 @@
 # Marvel Power Auction
 
-Two-player Marvel draft game. Ten heroes hit the block, each champion bids from $100, and the higher average power wins.
+Two-player Marvel draft game. Ten heroes hit the block, each champion bids from $100, then the five drafted heroes battle with power as health.
 
 Unofficial fan project. Not affiliated with Marvel.
 
@@ -49,7 +49,10 @@ Google Analytics loads through Google Tag Manager container `GTM-P33CJXHH`, whic
 - Highest bid wins and pays. Equal bids use a coin toss.
 - If both pass, the toss winner takes the hero for free or assigns them to the rival.
 - Each team holds five heroes. After one roster is full, the remaining cards fly to the rival one by one.
-- Card power, tier, and hidden forms stay sealed until the final verdict.
-- Sign in with Google to keep a profile, wins, and leaderboard rank.
+- Card power, tier, and hidden forms stay sealed until the battle.
+- After both teams finish with five heroes, they fight one by one. Health equals power, and a hero at 0 stays out.
+- The battle winner takes the match. A both win is recorded when that champion also drafted the higher average power.
+- Sign in with Google to keep a profile, wins, both wins, and leaderboard rank.
+- Hall rank uses battle wins, then both wins, then average selected power.
 - Play on one device, or create a room code and share it. Two champions can join, plus up to three spectators.
-- Both teams finish with five heroes. The higher average power wins. Abstract supreme beings such as the One-Above-All are excluded from the roster.
+- Abstract supreme beings such as the One-Above-All are excluded from the roster.
