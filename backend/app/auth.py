@@ -80,7 +80,8 @@ def login_google(credential: str) -> dict[str, Any]:
     user = upsert_google_user(identity["sub"], identity["email"], identity["name"], identity.get("picture"))
     token = secrets.token_hex(24)
     create_session(user["id"], token)
-    return {"token": token, "user": public_user(user)}
+    profile = profile_for(user["id"]) or public_user(user)
+    return {"token": token, "user": profile}
 
 
 def logout(token: str | None) -> None:
