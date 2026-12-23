@@ -7,6 +7,7 @@ if TEST_DB.exists():
     TEST_DB.unlink()
 os.environ["DATABASE_PATH"] = str(TEST_DB)
 
+from app.battle import close_battle, strike_damage
 from app.engine import (  # noqa: E402
     assign_remaining,
     choose_toss,
@@ -22,8 +23,8 @@ from app.pack import draw_balanced_pack
 from app.records import record_room_result
 from app.rooms import ROOMS
 from app.roster import load_roster
-from app.auth import choose_username, public_user
-from app.store import get_user, upsert_google_user
+from app.auth import choose_username, public_user, ranked_users
+from app.store import get_user, record_result, upsert_google_user
 from app.verdict import build_verdict
 
 BANNED = {"eternity", "living-tribunal", "one-above-all", "infinity", "death"}
@@ -31,8 +32,12 @@ REQUIRED = {"emperor-doom", "franklin-richards", "strange-supreme", "beyonder", 
 GHOST_EMAIL = "aditiya236choudhary@gmail.com"
 
 
-def finish_match(match) -> None:
-    while match.phase != "complete":
+def draft_until_battle(match) -> None:
+    guard = 0
+    while match.phase not in {"battle", "complete"}:
+        guard += 1
+        if guard > 80:
+            raise AssertionError(f"draft stalled in {match.phase}")
         if match.phase == "reveal":
             continue_round(match)
             continue
@@ -49,13 +54,26 @@ def finish_match(match) -> None:
         place_bid(match, "p2", 0)
 
 
+def finish_match(match) -> None:
+    draft_until_battle(match)
+    if match.phase == "battle":
+        close_battle(match)
+
+
 def finish_room(code: str, host_token: str, rival_token: str | None = None) -> None:
+    guard = 0
     while True:
+        guard += 1
+        if guard > 80:
+            raise AssertionError("room draft stalled")
         room = ROOMS.get(code)
         match = room.match
         assert match is not None
         if match.phase == "complete":
             return
+        if match.phase == "battle":
+            ROOMS.finish_battle(code, host_token)
+            continue
         if match.phase == "reveal":
             ROOMS.continue_round(code, host_token)
             continue
@@ -131,12 +149,53 @@ def main() -> None:
     place_bid(match, "p1", 0)
     place_bid(match, "p2", 0)
     resolve_choice(match, match.toss_winner, "assign")
-    finish_match(match)
+    draft_until_battle(match)
+    assert match.phase == "battle"
+    assert match.battle is not None
+    assert match.battle.clashes
+    battle_state = to_state(match)
+    assert battle_state.phase == "battle"
+    assert battle_state.ratingsRevealed is True
+    assert battle_state.formsRevealed is True
+    assert battle_state.currentHero is None
+    assert battle_state.battle is not None
+    for player_id, team in (("p1", match.players["p1"].team), ("p2", match.players["p2"].team)):
+        fighters = match.battle.fighters[player_id]
+        assert len(fighters) == len(team) == 5
+        for fighter, slot in zip(fighters, team, strict=True):
+            assert fighter.maxHp == int(slot.hero.power or 0)
+            assert fighter.heroId == slot.hero.id
+    first = match.battle.clashes[0]
+    assert first.p1HeroId == match.players["p1"].team[0].hero.id
+    assert first.p2HeroId == match.players["p2"].team[0].hero.id
+    assert first.p1Damage >= 6
+    assert first.p2Damage >= 6
+    ko_seen = False
+    next_after_ko = False
+    for clash in match.battle.clashes:
+        if clash.p1Ko or clash.p2Ko:
+            ko_seen = True
+            if clash.p1NextId or clash.p2NextId:
+                next_after_ko = True
+        assert clash.p1Hp >= 0 and clash.p2Hp >= 0
+    assert ko_seen
+    assert next_after_ko
+    assert match.battle.winner in {"p1", "p2"} or match.battle.draw
+    if match.battle.winner == "p1":
+        assert match.battle.p2Remaining == 0
+    if match.battle.winner == "p2":
+        assert match.battle.p1Remaining == 0
+    close_battle(match)
+    assert match.phase == "complete"
     verdict = build_verdict(match, revealed_players(match))
     assert verdict.reasons
     assert verdict.players[0].team[0].character.power
     assert verdict.players[0].team[0].character.form
     assert verdict.players[0].team[0].character.formSealed is False
+    assert "battle" in verdict.headline.lower() or "draw" in verdict.headline.lower()
+    assert verdict.battleWinner == match.battle.winner
+    rng_damage = strike_damage(80, __import__("random").Random(1))
+    assert rng_damage >= 6
 
     local = ROOMS.create("local", "Tony", "Steve")
     started_local = ROOMS.start(local.room.code, local.token)
@@ -202,7 +261,43 @@ def main() -> None:
 
     rematch_room = ROOMS.create("local", "Tony", "Steve")
     rematch_started = ROOMS.start(rematch_room.room.code, rematch_room.token)
-    finish_room(rematch_room.room.code, rematch_room.token, rematch_room.token)
+    draft_guard = 0
+    while True:
+        draft_guard += 1
+        if draft_guard > 80:
+            raise AssertionError("local room never reached battle")
+        room = ROOMS.get(rematch_room.room.code)
+        match = room.match
+        assert match is not None
+        if match.phase == "battle":
+            break
+        if match.phase == "reveal":
+            ROOMS.continue_round(rematch_room.room.code, rematch_room.token)
+            continue
+        if match.phase == "roster_fill":
+            ROOMS.fill(rematch_room.room.code, rematch_room.token)
+            continue
+        if match.phase == "awaiting_choice":
+            ROOMS.choice(rematch_room.room.code, rematch_room.token, "take")
+            continue
+        if match.phase == "awaiting_toss":
+            ROOMS.decide_toss(rematch_room.room.code, rematch_room.token, "p1", "p1")
+            continue
+        if match.bids["p1"] is None:
+            ROOMS.bid(rematch_room.room.code, rematch_room.token, min(match.players["p1"].cash, 12), "p1")
+        else:
+            ROOMS.bid(rematch_room.room.code, rematch_room.token, 0, "p2")
+    live = ROOMS.view(ROOMS.get(rematch_room.room.code), rematch_room.token)
+    assert live.status == "live"
+    assert live.match is not None and live.match.phase == "battle"
+    assert live.match.battle is not None
+    assert live.match.ratingsRevealed is True
+    try:
+        ROOMS.rematch(rematch_room.room.code, rematch_room.token)
+        raise AssertionError("rematch should wait for the battle")
+    except Exception as exc:  # noqa: BLE001
+        assert "battle" in str(exc).lower()
+    ROOMS.finish_battle(rematch_room.room.code, rematch_room.token)
     opened = ROOMS.rematch(rematch_room.room.code, rematch_room.token)
     assert opened.room.code != rematch_room.room.code
     assert ROOMS.view(ROOMS.get(rematch_room.room.code), rematch_room.token).rematchCode == opened.room.code
@@ -224,6 +319,21 @@ def main() -> None:
     assert host_profile["matches"] == 1
     assert rival_profile["matches"] == 1
     assert host_profile["wins"] + host_profile["losses"] + host_profile["draws"] == 1
+    if stats_verdict.bothWinner == "p1":
+        assert host_profile["both_wins"] == 1
+    if stats_verdict.bothWinner == "p2":
+        assert rival_profile["both_wins"] == 1
+
+    rank_a = upsert_google_user("rank-a", "a@example.com", "Alpha", None)
+    rank_b = upsert_google_user("rank-b", "b@example.com", "Beta", None)
+    rank_c = upsert_google_user("rank-c", "c@example.com", "Gamma", None)
+    record_result(rank_a["id"], "win", 70, both_win=True)
+    record_result(rank_a["id"], "win", 60, both_win=False)
+    record_result(rank_b["id"], "win", 90, both_win=True)
+    record_result(rank_b["id"], "win", 90, both_win=True)
+    record_result(rank_c["id"], "win", 99, both_win=True)
+    ordered = [item["id"] for item in ranked_users() if item["id"] in {"rank-a", "rank-b", "rank-c"}]
+    assert ordered == ["rank-b", "rank-a", "rank-c"]
 
     print("roster", len(roster))
     print("room", code)
