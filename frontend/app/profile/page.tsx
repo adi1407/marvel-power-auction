@@ -89,10 +89,11 @@ function ProfileBody() {
   const stats = [
     ["Rank", user.rank ?? "—"],
     ["Wins", user.wins],
+    ["Both wins", user.bothWins ?? 0],
+    ["Avg power", user.averagePower ?? "—"],
     ["Losses", user.losses],
     ["Draws", user.draws],
     ["Win rate", `${user.winRate}%`],
-    ["Avg power", user.averagePower ?? "—"],
   ];
 
   return (
@@ -109,7 +110,7 @@ function ProfileBody() {
             <p className="text-xs uppercase tracking-[0.32em] text-[#f0c14b]">Champion dashboard</p>
             <h1 className="display mt-1 text-5xl text-white md:text-7xl">{user.name}</h1>
             <p className="mt-1 text-[#d8cbb6]">
-              {user.rank ? `Hall rank ${user.rank}` : "Unranked until the first signed-in draft"} · {user.matches} matches
+              {user.rank ? `Hall rank ${user.rank}` : "Unranked until the first signed-in battle"} · {user.matches} matches
             </p>
             {mine && user.email ? <p className="truncate text-sm text-[#b7aa96]">{user.email}</p> : null}
           </div>
@@ -164,7 +165,8 @@ function ProfileBody() {
           <h2 className="display text-4xl text-white">Hall notes</h2>
           <div className="gold-line my-4" />
           <ul className="space-y-3 text-[#e8dcc8]">
-            <li>Signed-in drafts count toward rank, wins, and average power.</li>
+            <li>Signed-in battles count toward rank. Wins come first, then both wins, then average selected power.</li>
+            <li>A both win is a battle win where that champion also finished with the higher draft average.</li>
             <li>After a verdict, the host can open a rematch without leaving the result.</li>
             <li>Need another room later? Play is ready again as soon as you return, with no refresh.</li>
           </ul>
