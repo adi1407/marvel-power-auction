@@ -519,9 +519,9 @@ export function MatchArena({ roomCode }: { roomCode: string }) {
   const ownerName = claimWinner ? playerById(match, claimWinner).name : undefined;
   const mySeat = viewer?.playerId ? playerById(match, viewer.playerId) : null;
   const activePlayer = playerById(match, active);
-  const ghostPeek = match.phase !== "complete" && Boolean(match.ratingsRevealed) && Boolean(viewer?.ghostRatings);
+  const ghostPeek = Boolean(match.ratingsRevealed) && Boolean(viewer?.ghostRatings);
   const showRating = Boolean(match.ratingsRevealed) && (!ghostPeek || !ratingsHidden);
-  const showForm = Boolean(match.formsRevealed) && (!viewer?.ghostForms || !ratingsHidden || match.phase === "complete");
+  const showForm = Boolean(match.formsRevealed) && (!viewer?.ghostForms || !ratingsHidden);
 
   function toggleRatings() {
     setRatingsHidden((hidden) => {
@@ -549,7 +549,7 @@ export function MatchArena({ roomCode }: { roomCode: string }) {
               </button>
             ) : null}
             <div className="display text-2xl text-white">
-              Round {match.phase === "complete" ? match.packSize : Math.min(match.roundIndex + 1, match.packSize)} / {match.packSize}
+              Round {Math.min(match.roundIndex + 1, match.packSize)} / {match.packSize}
             </div>
           </div>
         </div>
