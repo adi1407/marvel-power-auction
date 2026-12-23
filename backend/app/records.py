@@ -29,7 +29,12 @@ def record_room_result(room: Room, verdict: VerdictResponse) -> None:
             outcome = "win"
         else:
             outcome = "loss"
-        record_result(seat.user_id, outcome, verdict.averages.get(player_id))
+        record_result(
+            seat.user_id,
+            outcome,
+            verdict.averages.get(player_id),
+            both_win=verdict.bothWinner == player_id,
+        )
         recorded_users.add(seat.user_id)
 
     mark_match_recorded(match_id)
