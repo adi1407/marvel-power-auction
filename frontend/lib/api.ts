@@ -148,6 +148,17 @@ export function continueRound(code: string, token: string) {
   });
 }
 
+export function finishBattle(code: string, token: string) {
+  return request<RoomState>(`/rooms/${code.toUpperCase()}/finish-battle`, {
+    method: "POST",
+    body: JSON.stringify({ token }),
+  });
+}
+
+export function battleSeenKey(code: string) {
+  return `mav-battle-seen-${code.toUpperCase()}`;
+}
+
 export function getVerdict(code: string) {
   return request<Verdict>(`/rooms/${code.toUpperCase()}/verdict`);
 }
