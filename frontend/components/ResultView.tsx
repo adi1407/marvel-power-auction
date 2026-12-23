@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { MarvelCard } from "@/components/MarvelCard";
-import { getRoom, getVerdict, joinRoom, rematchRoom, saveSeat, readSeat } from "@/lib/api";
+import { battleSeenKey, getRoom, getVerdict, joinRoom, rematchRoom, saveSeat, readSeat } from "@/lib/api";
 import type { PublicPlayer, RoomState, Verdict } from "@/lib/types";
 
 function RosterColumn({
@@ -67,7 +67,11 @@ export function ResultView({ matchId }: { matchId: string }) {
     function tick() {
       getRoom(matchId, token)
         .then((next) => {
-          if (!cancelled) setRoom(next);
+          if (cancelled) return;
+          setRoom(next);
+          if (next.match?.battle && sessionStorage.getItem(battleSeenKey(matchId)) !== "1") {
+            router.replace(`/room/${matchId}`);
+          }
         })
         .catch(() => undefined);
     }
@@ -77,7 +81,7 @@ export function ResultView({ matchId }: { matchId: string }) {
       cancelled = true;
       window.clearInterval(timer);
     };
-  }, [matchId]);
+  }, [matchId, router]);
 
   async function openRematch() {
     const token = readSeat(matchId);
@@ -125,6 +129,11 @@ export function ResultView({ matchId }: { matchId: string }) {
 
   const p1 = verdict.players.find((player) => player.id === "p1")!;
   const p2 = verdict.players.find((player) => player.id === "p2")!;
+  const battle = room?.match?.battle ?? null;
+  const bothName = verdict.bothWinner === "p1" ? p1.name : verdict.bothWinner === "p2" ? p2.name : null;
+  const survivors = battle
+    ? [...(battle.fighters.p1 ?? []), ...(battle.fighters.p2 ?? [])].filter((fighter) => !fighter.fallen)
+    : [];
   const canRematch = Boolean(room?.viewer.isHost || room?.rematchCode);
   const rematchLabel = room?.viewer.isHost ? "Rematch" : room?.rematchCode ? "Join rematch" : "Waiting for rematch";
 
@@ -132,6 +141,25 @@ export function ResultView({ matchId }: { matchId: string }) {
     <main className="page-shell">
       <p className="text-xs uppercase tracking-[0.36em] text-[#f0c14b]">Final verdict</p>
       <h1 className="display mt-2 text-5xl text-white md:text-7xl">{verdict.headline}</h1>
+      <div className="mt-5 flex flex-wrap gap-3 text-sm uppercase tracking-[0.16em] text-[#d8cbb6]">
+        <span className="rounded-full border border-[#f0c14b]/30 px-4 py-2">
+          Battle winner: {verdict.draw ? "Draw" : verdict.winner === "p1" ? p1.name : p2.name}
+        </span>
+        <span className="rounded-full border border-[#f0c14b]/30 px-4 py-2">
+          Draft averages: {verdict.averages.p1 ?? "—"} / {verdict.averages.p2 ?? "—"}
+        </span>
+        <span className="rounded-full border border-[#f0c14b]/30 px-4 py-2">
+          {bothName ? `Both win: ${bothName}` : "Both win: none"}
+        </span>
+        {battle ? (
+          <span className="rounded-full border border-[#f0c14b]/30 px-4 py-2">{battle.clashes.length} clashes</span>
+        ) : null}
+      </div>
+      {battle ? (
+        <p className="mt-3 text-[#d8cbb6]">
+          Survivors: {survivors.length ? survivors.map((fighter) => `${fighter.name} (${fighter.hp} HP)`).join(", ") : "none"}.
+        </p>
+      ) : null}
       <div className="mt-8 grid gap-4 md:grid-cols-2">
         <RosterColumn player={p1} average={verdict.averages.p1} winner={verdict.winner === "p1"} />
         <RosterColumn player={p2} average={verdict.averages.p2} winner={verdict.winner === "p2"} />
