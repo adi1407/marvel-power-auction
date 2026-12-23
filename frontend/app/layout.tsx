@@ -24,7 +24,7 @@ const oswald = Oswald({
 export const metadata: Metadata = {
   title: "Marvel Power Auction",
   description:
-    "Two-player Marvel draft auction. Bid from $100, assemble a roster, and win on average power.",
+    "Two-player Marvel draft auction. Bid from $100, assemble a roster, then battle with power as health.",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
