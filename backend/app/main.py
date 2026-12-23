@@ -38,7 +38,7 @@ from app.schemas import (
     UserProfile,
     VerdictResponse,
 )
-from app.store import connect
+from app.store import connect, hall_persist_status
 from app.verdict import build_verdict
 
 load_local_env()
@@ -74,8 +74,8 @@ def _raise(exc: GameError) -> None:
 
 
 @app.get("/health")
-def health() -> dict[str, str]:
-    return {"status": "ok"}
+def health() -> dict[str, str | bool]:
+    return {"status": "ok", **hall_persist_status()}
 
 
 @app.post("/auth/google", response_model=AuthResponse)
