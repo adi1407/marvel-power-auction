@@ -335,6 +335,22 @@ def main() -> None:
     ordered = [item["id"] for item in ranked_users() if item["id"] in {"rank-a", "rank-b", "rank-c"}]
     assert ordered == ["rank-b", "rank-a", "rank-c"]
 
+    os.environ["HALL_RESTORE"] = "1"
+    from app.store import apply_restore_seed, connect, persist_hall, reset_store
+
+    reset_store()
+    connect()
+    apply_restore_seed()
+    restored_adi = get_user("104175541125715010585")
+    restored_jiv = get_user("restored-jivanshu")
+    assert restored_adi is not None and restored_adi["wins"] == 5 and restored_adi["matches"] == 5
+    assert restored_jiv is not None and restored_jiv["losses"] == 5 and restored_jiv["matches"] == 5
+    claimed = upsert_google_user("jiv-sub", "jiv@example.com", "Jivanshu", None)
+    assert claimed["losses"] == 5
+    assert get_user("restored-jivanshu") is None
+    persist_hall()
+    os.environ.pop("HALL_RESTORE", None)
+
     print("roster", len(roster))
     print("room", code)
     print("headline", verdict.headline)
