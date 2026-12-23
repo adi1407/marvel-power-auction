@@ -33,7 +33,9 @@ def connect() -> sqlite3.Connection:
     if not _READY:
         _READY = True
         _hydrate()
-        if apply_restore_seed():
+        restored = apply_restore_seed()
+        repaired = repair_restored_power()
+        if restored or repaired:
             persist_hall()
     return _CONN
 
@@ -261,6 +263,48 @@ def persist_hall() -> None:
             )
         except Exception:
             pass
+
+
+ADITYA_ID = "104175541125715010585"
+RESTORED_ZERO_POWER_MATCHES = 5
+MAX_ROSTER_AVERAGE = 100.0
+
+
+def repair_restored_power() -> bool:
+    if not _should_restore() or _CONN is None:
+        return False
+    row = _CONN.execute("SELECT * FROM users WHERE id = ?", (ADITYA_ID,)).fetchone()
+    if row is None:
+        return False
+    matches = int(row["matches"])
+    power_sum = float(row["power_sum"] or 0)
+    if matches < RESTORED_ZERO_POWER_MATCHES:
+        return False
+
+    later = matches - RESTORED_ZERO_POWER_MATCHES
+    if later > 0 and power_sum > 0:
+        later_average = power_sum / later
+        overall = power_sum / matches
+        if later_average > MAX_ROSTER_AVERAGE or overall + 0.05 >= later_average:
+            return False
+        power_sum = power_sum + RESTORED_ZERO_POWER_MATCHES * later_average
+    elif power_sum <= 0:
+        seed_power = 0.0
+        if RESTORE_PATH.exists():
+            seed = json.loads(RESTORE_PATH.read_text(encoding="utf-8"))
+            for user in seed.get("users") or []:
+                if user.get("id") == ADITYA_ID:
+                    seed_power = float(user.get("power_sum") or 0)
+                    break
+        if seed_power <= 0:
+            return False
+        power_sum = seed_power
+    else:
+        return False
+
+    _CONN.execute("UPDATE users SET power_sum = ? WHERE id = ?", (power_sum, ADITYA_ID))
+    _CONN.commit()
+    return True
 
 
 def apply_restore_seed() -> bool:
