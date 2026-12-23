@@ -22,7 +22,7 @@ export default function LeaderboardPage() {
     <main className="page-shell">
       <p className="text-xs uppercase tracking-[0.32em] text-[#f0c14b]">Hall standings</p>
       <h1 className="display mt-2 text-5xl text-white md:text-7xl">Leaderboard</h1>
-      <p className="mt-3 max-w-2xl text-[#d8cbb6]">Ranked by wins, then win rate, then matches played.</p>
+      <p className="mt-3 max-w-2xl text-[#d8cbb6]">Ranked by battle wins, then both wins, then average selected power.</p>
       {error ? <p className="mt-6 text-[#ff7a73]">{error}</p> : null}
       <section className="panel mt-8 overflow-x-auto rounded-3xl p-4 md:p-6">
         <table className="rank-table">
@@ -31,10 +31,11 @@ export default function LeaderboardPage() {
               <th>Rank</th>
               <th>Champion</th>
               <th>Wins</th>
+              <th>Both wins</th>
+              <th>Avg power</th>
               <th>Losses</th>
               <th>Draws</th>
               <th>Win rate</th>
-              <th>Avg power</th>
             </tr>
           </thead>
           <tbody>
@@ -53,17 +54,18 @@ export default function LeaderboardPage() {
                   </Link>
                 </td>
                 <td>{row.wins}</td>
+                <td>{row.bothWins ?? 0}</td>
+                <td>{row.averagePower ?? "—"}</td>
                 <td>{row.losses}</td>
                 <td>{row.draws}</td>
                 <td>{row.winRate}%</td>
-                <td>{row.averagePower ?? "—"}</td>
               </tr>
             ))}
           </tbody>
         </table>
         {rows && rows.length === 0 ? (
           <div className="px-2 py-6">
-            <p className="text-[#b7aa96]">No signed-in champions yet. Sign in, lock a username, and finish a draft to claim the first rank.</p>
+            <p className="text-[#b7aa96]">No signed-in champions yet. Sign in, lock a username, and finish a battle to claim the first rank.</p>
             <Link href="/play" className="btn-primary mt-4 rounded-full px-5 py-2 text-sm uppercase tracking-[0.16em]">
               Start a draft
             </Link>
