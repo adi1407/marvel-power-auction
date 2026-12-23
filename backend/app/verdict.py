@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from app.engine import Match
-from app.schemas import DraftedHero, PublicCharacter, PublicPlayer, VerdictResponse
+from app.schemas import DraftedHero, PlayerId, PublicCharacter, PublicPlayer, VerdictResponse
 
 
 def _power(slot: DraftedHero) -> int:
@@ -43,6 +43,10 @@ def _drag(team: list[DraftedHero]) -> PublicCharacter | None:
     return min(team, key=_power).character
 
 
+def _other(player: PlayerId) -> PlayerId:
+    return "p2" if player == "p1" else "p1"
+
+
 def build_verdict(match: Match, public_players: list[PublicPlayer]) -> VerdictResponse:
     p1, p2 = public_players
     avg1 = _average(p1.team)
@@ -52,9 +56,13 @@ def build_verdict(match: Match, public_players: list[PublicPlayer]) -> VerdictRe
         "p2": sum(_power(slot) for slot in p2.team),
     }
 
+    battle = match.battle
     winner = None
     draw = False
-    if not p1.team and not p2.team:
+    if battle is not None:
+        winner = battle.winner
+        draw = bool(battle.draw)
+    elif not p1.team and not p2.team:
         draw = True
     elif not p1.team:
         winner = "p2"
@@ -72,7 +80,37 @@ def build_verdict(match: Match, public_players: list[PublicPlayer]) -> VerdictRe
         else:
             draw = True
 
+    both_winner = None
+    if winner and avg1 is not None and avg2 is not None:
+        if winner == "p1" and avg1 > avg2:
+            both_winner = "p1"
+        elif winner == "p2" and avg2 > avg1:
+            both_winner = "p2"
+
     reasons: list[str] = []
+    if battle is not None:
+        if draw:
+            reasons.append("The last clash dropped both final heroes, and the hall could not split the field.")
+        else:
+            champ = p1 if winner == "p1" else p2
+            rival = p2 if winner == "p1" else p1
+            remaining = battle.p1Remaining if winner == "p1" else battle.p2Remaining
+            if remaining:
+                reasons.append(
+                    f"{champ.name} won the battle with {remaining} hero{'es' if remaining != 1 else ''} still standing. "
+                    f"{rival.name}'s five fighters all fell."
+                )
+            else:
+                reasons.append(
+                    f"The last clash dropped both final heroes. {champ.name} held more leftover health, so the hall awards the battle."
+                )
+            reasons.append(f"The fight ran {len(battle.clashes)} clashes. Power was health, and a fallen hero stayed out.")
+        if both_winner:
+            both_name = p1.name if both_winner == "p1" else p2.name
+            reasons.append(f"{both_name} also held the higher draft average, so this counts as a both win.")
+        elif winner:
+            reasons.append("The battle decided the match. Draft average is recorded for rank, but it did not crown the winner.")
+
     if not p1.team or not p2.team:
         empty = p1.name if not p1.team else p2.name
         reasons.append(f"{empty} finished with no heroes, so the other roster takes the field by forfeit.")
@@ -83,19 +121,13 @@ def build_verdict(match: Match, public_players: list[PublicPlayer]) -> VerdictRe
         )
         gap = abs(avg1 - avg2)
         if gap >= 12:
-            reasons.append("The margin is dominant. One roster simply carried a higher class of power.")
+            reasons.append("The draft margin was dominant. One roster carried a higher class of power into the fight.")
         elif gap >= 5:
-            reasons.append("A clear edge. The winning average stayed ahead through the full draft.")
+            reasons.append("One champion drafted a clearer average, then the battle settled the hall.")
         elif gap > 0:
-            reasons.append("A photo finish. A single weaker pickup would have flipped this verdict.")
+            reasons.append("The draft averages were close. A single weaker pickup could have changed the both-win bonus.")
         else:
-            reasons.append("The averages locked even. Remaining cash broke the stalemate, or the match is a draw.")
-
-    if len(p1.team) != len(p2.team) and p1.team and p2.team:
-        reasons.append(
-            "Team sizes were uneven. Average power, not total power, decided the winner, "
-            "so a cheap weak hero could drag a roster down."
-        )
+            reasons.append("The draft averages locked even, so only the battle could separate the champions.")
 
     for player in (p1, p2):
         anchor = _anchor(player.team)
@@ -131,14 +163,14 @@ def build_verdict(match: Match, public_players: list[PublicPlayer]) -> VerdictRe
             reasons.append("Cosmic presence on the board: " + ", ".join(cosmic) + ".")
 
     if draw:
-        headline = "The hall calls it a draw."
+        headline = "The hall calls the battle a draw."
     else:
         champ = p1.name if winner == "p1" else p2.name
-        headline = f"{champ} wins the Power Auction."
+        headline = f"{champ} wins the battle."
 
     return VerdictResponse(
         matchId=match.id,
-        winner=winner,
+        winner=winner,  # type: ignore[arg-type]
         draw=draw,
         averages={"p1": avg1, "p2": avg2},
         totals=totals,
@@ -146,4 +178,7 @@ def build_verdict(match: Match, public_players: list[PublicPlayer]) -> VerdictRe
         headline=headline,
         reasons=reasons,
         players=public_players,
+        bothWinner=both_winner,  # type: ignore[arg-type]
+        battleWinner=winner if battle is not None else None,  # type: ignore[arg-type]
+        battleDraw=bool(battle.draw) if battle is not None else draw,
     )
