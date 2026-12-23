@@ -4,13 +4,16 @@ import { AnimatePresence, LayoutGroup, motion, useReducedMotion } from "framer-m
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { BattleArena } from "@/components/BattleArena";
 import { CoinFlip } from "@/components/CoinFlip";
 import { MarvelCard } from "@/components/MarvelCard";
 import { ShareRoom } from "@/components/ShareRoom";
 import {
+  battleSeenKey,
   continueRound,
   decideToss,
   fillRemaining,
+  finishBattle,
   getRoom,
   placeBid,
   readSeat,
@@ -124,6 +127,7 @@ export function MatchArena({ roomCode }: { roomCode: string }) {
   const [busy, setBusy] = useState(false);
   const [roundKey, setRoundKey] = useState("");
   const [ratingsHidden, setRatingsHidden] = useState(false);
+  const [battleSeen, setBattleSeen] = useState(false);
   const stageRef = useRef(stage);
   const advancingRef = useRef(false);
   const assignRef = useRef<() => Promise<void>>(async () => undefined);
@@ -165,6 +169,7 @@ export function MatchArena({ roomCode }: { roomCode: string }) {
   useEffect(() => {
     if (!isClient) return;
     setRatingsHidden(sessionStorage.getItem(ratingsHideKey(roomCode)) === "1");
+    setBattleSeen(sessionStorage.getItem(battleSeenKey(roomCode)) === "1");
   }, [isClient, roomCode]);
 
   useEffect(() => {
@@ -176,7 +181,14 @@ export function MatchArena({ roomCode }: { roomCode: string }) {
         const next = await getRoom(roomCode, token);
         if (cancelled) return;
         setRoom(next);
-        if (next.status === "complete" && stageRef.current !== "claim" && stageRef.current !== "reveal" && stageRef.current !== "toss") {
+        const watchingBattle = Boolean(next.match?.battle) && sessionStorage.getItem(battleSeenKey(roomCode)) !== "1";
+        if (
+          next.status === "complete" &&
+          !watchingBattle &&
+          stageRef.current !== "claim" &&
+          stageRef.current !== "reveal" &&
+          stageRef.current !== "toss"
+        ) {
           router.replace(`/room/${roomCode}/result`);
         }
       } catch (err) {
@@ -352,13 +364,13 @@ export function MatchArena({ roomCode }: { roomCode: string }) {
     try {
       const next = await continueRound(roomCode, token);
       setRoom(next);
-      if (next.status === "complete") {
+      if (next.status === "complete" && sessionStorage.getItem(battleSeenKey(roomCode)) === "1") {
         router.replace(`/room/${roomCode}/result`);
       }
     } catch (err) {
       try {
         const next = await refreshRoom();
-        if (next?.status === "complete") {
+        if (next?.status === "complete" && sessionStorage.getItem(battleSeenKey(roomCode)) === "1") {
           router.replace(`/room/${roomCode}/result`);
         } else if (next?.match?.phase === "reveal") {
           setError(err instanceof Error ? err.message : "Could not open the next card");
@@ -476,7 +488,23 @@ export function MatchArena({ roomCode }: { roomCode: string }) {
     );
   }
 
-  if ((match.phase === "complete" && stage !== "claim") || !featured) {
+  if (match.battle && !battleSeen) {
+    return (
+      <BattleArena
+        match={match}
+        onFinished={() => {
+          sessionStorage.setItem(battleSeenKey(roomCode), "1");
+          setBattleSeen(true);
+          if (token) {
+            void finishBattle(roomCode, token).catch(() => undefined);
+          }
+          router.replace(`/room/${roomCode}/result`);
+        }}
+      />
+    );
+  }
+
+  if (match.phase === "battle" || match.phase === "complete" || !featured) {
     return <main className="grid flex-1 place-items-center text-[#f0c14b]">Reading the verdict...</main>;
   }
 
@@ -584,7 +612,7 @@ export function MatchArena({ roomCode }: { roomCode: string }) {
                   {stage === "ready" ? (
                     <motion.div key="ready" initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="text-center">
                       <p className="display text-3xl text-white">
-                        {showRating ? "Study the card. Ratings are open for you." : "Study the card. Ratings stay hidden until the verdict."}
+                        {showRating ? "Study the card. Ratings are open for you." : "Study the card. Ratings stay hidden until the battle."}
                       </p>
                       <p className="mt-3 text-[#d8cbb6]">
                         {spectator
@@ -732,7 +760,7 @@ export function MatchArena({ roomCode }: { roomCode: string }) {
                       <p className="text-xs uppercase tracking-[0.24em] text-[#b7aa96]">Round result</p>
                       <p className="display mt-2 text-3xl text-white md:text-4xl">{revealText}</p>
                       <p className="mt-4 text-[#d8cbb6]">
-                        {match.roundIndex + 1 >= match.packSize ? "The verdict is next." : "The next hero comes up on its own."}
+                        {match.roundIndex + 1 >= match.packSize ? "The battle is next." : "The next hero comes up on its own."}
                       </p>
                     </motion.div>
                   ) : null}
