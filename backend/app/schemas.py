@@ -5,7 +5,7 @@ from typing import Literal
 from pydantic import BaseModel, Field
 
 PlayerId = Literal["p1", "p2"]
-Phase = Literal["lobby", "bidding", "awaiting_toss", "awaiting_choice", "roster_fill", "reveal", "complete"]
+Phase = Literal["lobby", "bidding", "awaiting_toss", "awaiting_choice", "roster_fill", "reveal", "battle", "complete"]
 ChoiceAction = Literal["take", "assign"]
 RoomMode = Literal["local", "online"]
 SeatRole = Literal["player", "spectator"]
@@ -106,6 +106,41 @@ class RoundReveal(BaseModel):
     assignedTo: PlayerId | None = None
 
 
+class BattleFighter(BaseModel):
+    heroId: str
+    name: str
+    maxHp: int
+    hp: int
+    fallen: bool = False
+
+
+class BattleClash(BaseModel):
+    index: int
+    p1HeroId: str
+    p2HeroId: str
+    p1Name: str
+    p2Name: str
+    p1Damage: int
+    p2Damage: int
+    p1Hp: int
+    p2Hp: int
+    p1Left: int
+    p2Left: int
+    p1Ko: bool
+    p2Ko: bool
+    p1NextId: str | None = None
+    p2NextId: str | None = None
+
+
+class BattleState(BaseModel):
+    fighters: dict[str, list[BattleFighter]]
+    clashes: list[BattleClash]
+    winner: PlayerId | None = None
+    draw: bool = False
+    p1Remaining: int = 0
+    p2Remaining: int = 0
+
+
 class MatchState(BaseModel):
     id: str
     phase: Phase
@@ -120,6 +155,7 @@ class MatchState(BaseModel):
     tossWinner: PlayerId | None = None
     tossReason: str | None = None
     ghostCaller: PlayerId | None = None
+    battle: BattleState | None = None
 
 
 class SeatView(BaseModel):
@@ -173,6 +209,7 @@ class UserProfile(BaseModel):
     draws: int
     winRate: float
     averagePower: float | None = None
+    bothWins: int = 0
     rank: int | None = None
     ghost: bool = False
     usernameSet: bool = False
@@ -193,3 +230,6 @@ class VerdictResponse(BaseModel):
     headline: str
     reasons: list[str]
     players: list[PublicPlayer]
+    bothWinner: PlayerId | None = None
+    battleWinner: PlayerId | None = None
+    battleDraw: bool = False
