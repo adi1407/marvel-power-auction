@@ -41,6 +41,7 @@ Google Analytics loads through Google Tag Manager container `GTM-P33CJXHH`, whic
 - Frontend: Vercel, root directory `frontend`, with `NEXT_PUBLIC_API_URL` set to the Render API URL.
 - Backend: Render web service from `render.yaml`, root directory `backend`.
 - Set `CORS_ORIGINS` on Render to the Vercel site URL.
+- Hall ranks persist in Render Postgres through `DATABASE_URL`, so deploys and idle restarts keep wins and losses.
 
 ## Rules
 
