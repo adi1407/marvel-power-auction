@@ -259,6 +259,15 @@ def continue_room(code: str, payload: TokenRequest) -> RoomState:
         raise
 
 
+@app.post("/rooms/{code}/finish-battle", response_model=RoomState)
+def finish_battle(code: str, payload: TokenRequest) -> RoomState:
+    try:
+        return ROOMS.finish_battle(code, payload.token)
+    except GameError as exc:
+        _raise(exc)
+        raise
+
+
 @app.get("/rooms/{code}/verdict", response_model=VerdictResponse)
 def verdict(code: str) -> VerdictResponse:
     try:
@@ -267,8 +276,12 @@ def verdict(code: str) -> VerdictResponse:
     except GameError as exc:
         _raise(exc)
         raise
+    if match.phase == "battle":
+        from app.battle import close_battle
+
+        close_battle(match)
     if match.phase != "complete":
-        raise HTTPException(status_code=400, detail="The draft is still in progress")
+        raise HTTPException(status_code=400, detail="The battle is still in progress")
     result = build_verdict(match, revealed_players(match))
     record_room_result(room, result)
     return result
