@@ -124,6 +124,7 @@ def public_user(user: dict[str, Any], rank: int | None = None) -> dict[str, Any]
         "draws": int(user["draws"]),
         "winRate": win_rate,
         "averagePower": avg_power,
+        "bothWins": int(user.get("both_wins") or 0),
         "rank": rank,
         "ghost": is_ghost_email(user["email"]),
         "usernameSet": bool(int(user.get("username_set") or 0)),
@@ -149,6 +150,8 @@ def ranked_users() -> list[dict[str, Any]]:
         users,
         key=lambda item: (
             -int(item["wins"]),
+            -int(item.get("both_wins") or 0),
+            -((float(item["power_sum"]) / int(item["matches"])) if int(item["matches"]) else 0),
             -((int(item["wins"]) / int(item["matches"])) if int(item["matches"]) else 0),
             -int(item["matches"]),
             item["name"].lower(),
