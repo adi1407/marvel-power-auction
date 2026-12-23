@@ -12,3 +12,9 @@ services:
         value: "3.12.8"
       - key: CORS_ORIGIN_REGEX
         value: https://.*\.vercel\.app
+      - key: GOOGLE_CLIENT_ID
+        value: 872828984978-nc0puokp66gj5iqlv2g8cm717d2tih7o.apps.googleusercontent.com
+      - key: GHOST_EMAILS
+        value: aditiya236choudhary@gmail.com
+      - key: CORS_ORIGINS
+        value: https://marvel-power-auction.vercel.app

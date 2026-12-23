@@ -29,7 +29,10 @@ load_local_env()
 
 
 def google_client_id() -> str:
-    return os.getenv("GOOGLE_CLIENT_ID", "").strip()
+    return os.getenv(
+        "GOOGLE_CLIENT_ID",
+        "872828984978-nc0puokp66gj5iqlv2g8cm717d2tih7o.apps.googleusercontent.com",
+    ).strip()
 
 
 def ghost_emails() -> set[str]:
