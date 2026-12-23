@@ -1,3 +1,9 @@
+databases:
+  - name: marvel-hall
+    databaseName: marvel_hall
+    user: marvel
+    plan: free
+
 services:
   - type: web
     name: marvel-power-auction-api
@@ -18,3 +24,9 @@ services:
         value: aditiya236choudhary@gmail.com
       - key: CORS_ORIGINS
         value: https://marvel-power-auction.vercel.app
+      - key: HALL_RESTORE
+        value: "1"
+      - key: DATABASE_URL
+        fromDatabase:
+          name: marvel-hall
+          property: connectionString
