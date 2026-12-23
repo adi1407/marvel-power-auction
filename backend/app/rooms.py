@@ -211,6 +211,15 @@ class RoomStore:
         continue_round(self.require_match(room))
         return self.view(room, token)
 
+    def finish_battle(self, code: str, token: str) -> RoomState:
+        room = self.get(code)
+        self.viewer(room, token)
+        match = self.require_match(room)
+        from app.battle import close_battle
+
+        close_battle(match)
+        return self.view(room, token)
+
     def view(self, room: Room, token: str | None) -> RoomState:
         viewer, _ = self.viewer(room, token)
         players = [
@@ -227,7 +236,12 @@ class RoomStore:
         match_state = None
         if room.match is not None:
             ratings, forms = self._peek_for(room, viewer)
-            match_state = to_state(room.match, reveal=ratings, reveal_forms=forms)
+            reveal_battle = room.match.phase in {"battle", "complete"}
+            match_state = to_state(
+                room.match,
+                reveal=True if reveal_battle else ratings,
+                reveal_forms=True if reveal_battle else forms,
+            )
             status = "complete" if room.match.phase == "complete" else "live"
         return RoomState(
             code=room.code,
@@ -247,7 +261,7 @@ class RoomStore:
         if token != room.host_token:
             raise GameError("Only the host can open a rematch", 403)
         if room.match is None or room.match.phase != "complete":
-            raise GameError("Finish this draft before a rematch")
+            raise GameError("Finish this battle before a rematch")
         if room.rematch_code and room.rematch_host_token:
             next_room = self.get(room.rematch_code)
             return RoomAuthResponse(
@@ -265,7 +279,7 @@ class RoomStore:
     def _peek_for(self, room: Room, viewer: RoomViewer) -> tuple[bool, bool]:
         if room.match is None:
             return False, False
-        if room.match.phase == "complete":
+        if room.match.phase in {"battle", "complete"}:
             return True, True
         if viewer.role != "player":
             return False, False
