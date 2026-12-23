@@ -1,5 +1,5 @@
 export type PlayerId = "p1" | "p2";
-export type Phase = "lobby" | "bidding" | "awaiting_toss" | "awaiting_choice" | "roster_fill" | "reveal" | "complete";
+export type Phase = "lobby" | "bidding" | "awaiting_toss" | "awaiting_choice" | "roster_fill" | "reveal" | "battle" | "complete";
 export type RoomMode = "local" | "online";
 export type SeatRole = "player" | "spectator";
 
@@ -42,6 +42,41 @@ export type RoundReveal = {
   assignedTo?: PlayerId | null;
 };
 
+export type BattleFighter = {
+  heroId: string;
+  name: string;
+  maxHp: number;
+  hp: number;
+  fallen: boolean;
+};
+
+export type BattleClash = {
+  index: number;
+  p1HeroId: string;
+  p2HeroId: string;
+  p1Name: string;
+  p2Name: string;
+  p1Damage: number;
+  p2Damage: number;
+  p1Hp: number;
+  p2Hp: number;
+  p1Left: number;
+  p2Left: number;
+  p1Ko: boolean;
+  p2Ko: boolean;
+  p1NextId?: string | null;
+  p2NextId?: string | null;
+};
+
+export type BattleState = {
+  fighters: Record<string, BattleFighter[]>;
+  clashes: BattleClash[];
+  winner: PlayerId | null;
+  draw: boolean;
+  p1Remaining: number;
+  p2Remaining: number;
+};
+
 export type MatchState = {
   id: string;
   phase: Phase;
@@ -56,6 +91,7 @@ export type MatchState = {
   tossWinner: PlayerId | null;
   tossReason: string | null;
   ghostCaller?: PlayerId | null;
+  battle?: BattleState | null;
 };
 
 export type SeatView = {
@@ -108,6 +144,9 @@ export type Verdict = {
   headline: string;
   reasons: string[];
   players: PublicPlayer[];
+  bothWinner?: PlayerId | null;
+  battleWinner?: PlayerId | null;
+  battleDraw?: boolean;
 };
 
 export type UserProfile = {
@@ -121,6 +160,7 @@ export type UserProfile = {
   draws: number;
   winRate: number;
   averagePower: number | null;
+  bothWins?: number;
   rank: number | null;
   ghost: boolean;
   usernameSet?: boolean;
