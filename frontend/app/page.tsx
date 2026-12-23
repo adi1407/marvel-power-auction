@@ -7,8 +7,12 @@ const RULES = [
   "Highest bid takes the hero and pays. Equal bids go to a coin toss.",
   "If both pass, the toss winner may take the hero for free or assign them to the rival.",
   "A team holds five heroes. Once one roster is full, every remaining card flies to the rival one by one.",
-  "The higher average power wins. A weak pickup can sink a roster.",
-  "Card ratings and hidden forms stay sealed until the verdict. Study the hero, then bid.",
+  "When both rosters are full, ratings and forms unseal and the five heroes battle in the order they were claimed.",
+  "Each hero’s health equals that hero’s power. Both active fighters strike at once. A hero at 0 falls and stays out.",
+  "The next remaining hero walks in and the other fighter keeps leftover health. The champion whose five heroes all fall loses.",
+  "The battle winner takes the match. A both win is recorded when that champion also drafted the higher average power.",
+  "Hall rank uses battle wins, then both wins, then average selected power.",
+  "Card ratings and hidden forms stay sealed until the battle. Study the hero, then bid.",
   "Play on one device, or share a room code. Two champions draft, and three spectators can watch.",
 ];
 
@@ -23,7 +27,7 @@ export default function Home() {
       </h1>
       <p className="mt-5 max-w-2xl text-lg text-[#d8cbb6]">
         Bid like a war room. Draft gods, street legends, and everything between.
-        The verdict is not who spent more. It is who finished with the stronger average.
+        Draft five heroes, then watch them battle. Health is power, and the champion left standing takes the hall.
       </p>
       <div className="mt-8 flex flex-wrap gap-3">
         <Link href="/play" className="btn-primary rounded-full px-7 py-3 text-lg uppercase tracking-[0.18em]">
