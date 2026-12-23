@@ -343,8 +343,13 @@ def main() -> None:
     apply_restore_seed()
     restored_adi = get_user("104175541125715010585")
     restored_jiv = get_user("restored-jivanshu")
-    assert restored_adi is not None and restored_adi["wins"] == 5 and restored_adi["matches"] == 5
-    assert restored_adi["power_sum"] == 326.5
+    restored_kumar = get_user("109674883314103324639")
+    restored_yuvraj = get_user("105173996461970908214")
+    assert restored_adi is not None and restored_adi["wins"] == 9 and restored_adi["matches"] == 9
+    assert restored_adi["power_sum"] == 587.25
+    assert restored_adi["both_wins"] == 4
+    assert restored_kumar is not None and restored_kumar["wins"] == 5 and restored_kumar["matches"] == 10
+    assert restored_yuvraj is not None and restored_yuvraj["wins"] == 3 and restored_yuvraj["matches"] == 10
     assert restored_jiv is not None and restored_jiv["losses"] == 5 and restored_jiv["matches"] == 5
 
     conn = connect()
