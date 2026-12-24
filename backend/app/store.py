@@ -79,7 +79,32 @@ def _init(conn: sqlite3.Connection) -> None:
             match_id TEXT PRIMARY KEY,
             created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
         );
+        CREATE TABLE IF NOT EXISTS match_history (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            user_id TEXT NOT NULL,
+            match_id TEXT NOT NULL,
+            opponent TEXT NOT NULL,
+            outcome TEXT NOT NULL,
+            both_win INTEGER NOT NULL DEFAULT 0,
+            average_power REAL,
+            mode TEXT NOT NULL,
+            ranked INTEGER NOT NULL DEFAULT 1,
+            created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            UNIQUE(user_id, match_id)
+        );
         """
+    )
+    conn.commit()
+    conn.execute(
+        """
+        DELETE FROM match_history
+        WHERE id NOT IN (
+            SELECT MIN(id) FROM match_history GROUP BY user_id, match_id
+        )
+        """
+    )
+    conn.execute(
+        "CREATE UNIQUE INDEX IF NOT EXISTS match_history_user_match ON match_history(user_id, match_id)"
     )
     conn.commit()
     columns = {row[1] for row in conn.execute("PRAGMA table_info(users)").fetchall()}
@@ -111,7 +136,8 @@ def _snapshot() -> dict[str, Any]:
     assert conn is not None
     users = [dict(row) for row in conn.execute("SELECT * FROM users").fetchall()]
     matches = [row[0] for row in conn.execute("SELECT match_id FROM recorded_matches").fetchall()]
-    return {"users": users, "recorded_matches": matches}
+    history = [dict(row) for row in conn.execute("SELECT * FROM match_history").fetchall()]
+    return {"users": users, "recorded_matches": matches, "match_history": history}
 
 
 def _load_snapshot(payload: dict[str, Any]) -> None:
@@ -119,6 +145,7 @@ def _load_snapshot(payload: dict[str, Any]) -> None:
     assert conn is not None
     conn.execute("DELETE FROM sessions")
     conn.execute("DELETE FROM recorded_matches")
+    conn.execute("DELETE FROM match_history")
     conn.execute("DELETE FROM users")
     for user in payload.get("users") or []:
         conn.execute(
@@ -144,6 +171,25 @@ def _load_snapshot(payload: dict[str, Any]) -> None:
         )
     for match_id in payload.get("recorded_matches") or []:
         conn.execute("INSERT OR IGNORE INTO recorded_matches (match_id) VALUES (?)", (match_id,))
+    for row in payload.get("match_history") or []:
+        conn.execute(
+            """
+            INSERT OR IGNORE INTO match_history (
+                user_id, match_id, opponent, outcome, both_win, average_power, mode, ranked, created_at
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+            """,
+            (
+                row["user_id"],
+                row["match_id"],
+                row["opponent"],
+                row["outcome"],
+                int(row.get("both_win") or 0),
+                row.get("average_power"),
+                row.get("mode") or "online",
+                int(row.get("ranked") if row.get("ranked") is not None else 1),
+                row.get("created_at"),
+            ),
+        )
     conn.commit()
 
 
@@ -513,6 +559,17 @@ def match_recorded(match_id: str) -> bool:
     return row is not None
 
 
+def claim_match_record(match_id: str) -> bool:
+    conn = connect()
+    with _LOCK:
+        cursor = conn.execute("INSERT OR IGNORE INTO recorded_matches (match_id) VALUES (?)", (match_id,))
+        conn.commit()
+        claimed = cursor.rowcount == 1
+    if claimed:
+        persist_hall()
+    return claimed
+
+
 def record_result(user_id: str, outcome: str, average: float | None, both_win: bool = False) -> None:
     wins = 1 if outcome == "win" else 0
     losses = 1 if outcome == "loss" else 0
@@ -536,6 +593,68 @@ def record_result(user_id: str, outcome: str, average: float | None, both_win: b
         )
         conn.commit()
     persist_hall()
+
+
+def record_history(
+    user_id: str,
+    match_id: str,
+    opponent: str,
+    outcome: str,
+    both_win: bool,
+    average: float | None,
+    mode: str,
+    ranked: bool,
+) -> None:
+    conn = connect()
+    with _LOCK:
+        conn.execute(
+            """
+            INSERT OR IGNORE INTO match_history (
+                user_id, match_id, opponent, outcome, both_win, average_power, mode, ranked
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+            """,
+            (user_id, match_id, opponent, outcome, 1 if both_win else 0, average, mode, 1 if ranked else 0),
+        )
+        conn.commit()
+    persist_hall()
+
+
+def history_for(user_id: str, limit: int = 8) -> list[dict[str, Any]]:
+    rows = connect().execute(
+        """
+        SELECT match_id, opponent, outcome, both_win, average_power, mode, ranked, created_at
+        FROM match_history
+        WHERE user_id = ?
+        ORDER BY id DESC
+        LIMIT ?
+        """,
+        (user_id, limit),
+    ).fetchall()
+    return [dict(row) for row in rows]
+
+
+def streak_for(user_id: str) -> tuple[int, str | None]:
+    rows = connect().execute(
+        """
+        SELECT outcome FROM match_history
+        WHERE user_id = ? AND ranked = 1
+        ORDER BY id DESC
+        """,
+        (user_id,),
+    ).fetchall()
+    if not rows:
+        return 0, None
+    last = str(rows[0]["outcome"])
+    streak = 0
+    for row in rows:
+        if str(row["outcome"]) != last:
+            break
+        streak += 1
+    if last == "loss":
+        streak = -streak
+    elif last == "draw":
+        streak = 0
+    return streak, last
 
 
 def mark_match_recorded(match_id: str) -> None:

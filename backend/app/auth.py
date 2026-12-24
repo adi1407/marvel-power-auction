@@ -129,6 +129,9 @@ def public_user(user: dict[str, Any], rank: int | None = None) -> dict[str, Any]
         "rank": rank,
         "ghost": is_ghost_email(user["email"]),
         "usernameSet": bool(int(user.get("username_set") or 0)),
+        "streak": int(user.get("streak") or 0),
+        "lastResult": user.get("lastResult"),
+        "recentMatches": user.get("recentMatches") or [],
     }
 
 
@@ -158,9 +161,29 @@ def ranked_users() -> list[dict[str, Any]]:
             item["name"].lower(),
         ),
     )
+    from app.store import history_for, streak_for
+
     ranked: list[dict[str, Any]] = []
     for index, user in enumerate(ordered, start=1):
-        ranked.append(public_user(user, rank=index if int(user["matches"]) else None))
+        streak, last = streak_for(user["id"])
+        recent = [
+            {
+                "matchId": row["match_id"],
+                "opponent": row["opponent"],
+                "outcome": row["outcome"],
+                "bothWin": bool(row["both_win"]),
+                "averagePower": row["average_power"],
+                "mode": row["mode"],
+                "ranked": bool(row["ranked"]),
+                "playedAt": row["created_at"],
+            }
+            for row in history_for(user["id"])
+        ]
+        payload = dict(user)
+        payload["streak"] = streak
+        payload["lastResult"] = last
+        payload["recentMatches"] = recent
+        ranked.append(public_user(payload, rank=index if int(user["matches"]) else None))
     return ranked
 
 

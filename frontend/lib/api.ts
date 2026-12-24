@@ -80,6 +80,27 @@ export function updateUsername(name: string) {
   });
 }
 
+export function leaveRoom(code: string, token: string) {
+  return request<RoomState>(`/rooms/${code.toUpperCase()}/leave`, {
+    method: "POST",
+    body: JSON.stringify({ token }),
+  });
+}
+
+export function seatRival(code: string, token: string, name: string) {
+  return request<RoomState>(`/rooms/${code.toUpperCase()}/seat-rival`, {
+    method: "POST",
+    body: JSON.stringify({ token, name }),
+  });
+}
+
+export function chooseNextHero(code: string, token: string, heroId: string) {
+  return request<RoomState>(`/rooms/${code.toUpperCase()}/next-hero`, {
+    method: "POST",
+    body: JSON.stringify({ token, heroId }),
+  });
+}
+
 export function createRoom(mode: RoomMode, player1: string, player2?: string) {
   return request<RoomAuth>("/rooms", {
     method: "POST",

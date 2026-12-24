@@ -1,6 +1,6 @@
 export type PlayerId = "p1" | "p2";
 export type Phase = "lobby" | "bidding" | "awaiting_toss" | "awaiting_choice" | "roster_fill" | "reveal" | "battle" | "complete";
-export type RoomMode = "local" | "online";
+export type RoomMode = "local" | "online" | "computer";
 export type SeatRole = "player" | "spectator";
 
 export type Character = {
@@ -92,6 +92,11 @@ export type MatchState = {
   tossReason: string | null;
   ghostCaller?: PlayerId | null;
   battle?: BattleState | null;
+  bidDeadline?: number | null;
+  bidSecondsLeft?: number | null;
+  bidTurn?: PlayerId | null;
+  remainingHeroes?: Character[];
+  forfeitWinner?: PlayerId | null;
 };
 
 export type SeatView = {
@@ -110,6 +115,7 @@ export type RoomViewer = {
   ghostRatings?: boolean;
   ghostToss?: boolean;
   ghostForms?: boolean;
+  connected?: boolean;
 };
 
 export type RoomState = {
@@ -125,6 +131,8 @@ export type RoomState = {
   match: MatchState | null;
   sharePath: string;
   rematchCode?: string | null;
+  p1Connected?: boolean;
+  p2Connected?: boolean;
 };
 
 export type RoomAuth = {
@@ -147,6 +155,18 @@ export type Verdict = {
   bothWinner?: PlayerId | null;
   battleWinner?: PlayerId | null;
   battleDraw?: boolean;
+  forfeitWinner?: PlayerId | null;
+};
+
+export type MatchHistoryItem = {
+  matchId: string;
+  opponent: string;
+  outcome: string;
+  bothWin: boolean;
+  averagePower: number | null;
+  mode: string;
+  ranked: boolean;
+  playedAt: string;
 };
 
 export type UserProfile = {
@@ -164,6 +184,9 @@ export type UserProfile = {
   rank: number | null;
   ghost: boolean;
   usernameSet?: boolean;
+  streak?: number;
+  lastResult?: string | null;
+  recentMatches?: MatchHistoryItem[];
 };
 
 export type AuthResponse = {

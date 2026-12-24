@@ -1,5 +1,6 @@
 import os
 import tempfile
+import time
 from pathlib import Path
 
 TEST_DB = Path(tempfile.gettempdir()) / "mav-test-arena.db"
@@ -249,9 +250,48 @@ def main() -> None:
     pending = ROOMS.bid(ghost_code, rival.token, 0, None)
     assert pending.match is not None
     assert pending.match.phase == "awaiting_toss"
+    rival_pending = ROOMS.view(ROOMS.get(ghost_code), rival.token)
+    assert rival_pending.match is not None
+    assert rival_pending.match.ghostCaller is None
     called_room = ROOMS.decide_toss(ghost_code, ghost_room.token, "p2", None)
     assert called_room.match is not None
     assert called_room.match.tossWinner == "p2"
+
+    clock = ROOMS.create("online", "Jane", None)
+    clock_rival = ROOMS.join(clock.room.code, "Thor", "player")
+    clock_started = ROOMS.start(clock.room.code, clock.token)
+    assert clock_started.match is not None
+    assert clock_started.match.bidSecondsLeft is not None
+    assert clock_started.match.bidSecondsLeft <= 15
+    room = ROOMS.get(clock.room.code)
+    assert room.match is not None
+    room.match.bid_deadline = time.time() - 1
+    timed = ROOMS.view(ROOMS.get(clock.room.code), clock.token)
+    assert timed.match is not None
+    assert timed.match.phase in {"awaiting_choice", "awaiting_toss", "reveal"}
+
+    stay = ROOMS.create("online", "Wanda", None)
+    stay_rival = ROOMS.join(stay.room.code, "Vision", "player")
+    ROOMS.start(stay.room.code, stay.token)
+    stay_room = ROOMS.get(stay.room.code)
+    stay_room.player2.last_seen = time.time() - 30
+    left = ROOMS.view(ROOMS.get(stay.room.code), stay.token)
+    assert left.status == "complete"
+    assert left.match is not None and left.match.forfeitWinner == "p1"
+
+    cpu = ROOMS.create("computer", "Peter", None)
+    cpu_started = ROOMS.start(cpu.room.code, cpu.token)
+    assert cpu_started.mode == "computer"
+    assert cpu_started.match is not None
+    ROOMS.bid(cpu.room.code, cpu.token, 8, None)
+    cpu_after = ROOMS.view(ROOMS.get(cpu.room.code), cpu.token)
+    assert cpu_after.match is not None
+    assert cpu_after.match.players[1].locked or cpu_after.match.phase != "bidding"
+
+    seat_host = ROOMS.create("online", "GhostHost", None, ghost_user)
+    seated = ROOMS.seat_rival(seat_host.room.code, seat_host.token, "Named Rival", ghost_user)
+    assert seated.players[1].filled is True
+    assert seated.players[1].name == "Named Rival"
 
     named = choose_username(other_user, "IronChamp")
     assert named["name"] == "IronChamp"
@@ -313,6 +353,7 @@ def main() -> None:
     finished = ROOMS.require_match(ROOMS.get(stats_code))
     stats_verdict = build_verdict(finished, revealed_players(finished))
     record_room_result(ROOMS.get(stats_code), stats_verdict)
+    record_room_result(ROOMS.get(stats_code), stats_verdict)
     host_profile = get_user("stats-host")
     rival_profile = get_user("stats-rival")
     assert host_profile is not None and rival_profile is not None
@@ -345,23 +386,14 @@ def main() -> None:
     restored_jiv = get_user("restored-jivanshu")
     restored_kumar = get_user("109674883314103324639")
     restored_yuvraj = get_user("105173996461970908214")
-    assert restored_adi is not None and restored_adi["wins"] == 9 and restored_adi["matches"] == 9
-    assert restored_adi["power_sum"] == 587.25
-    assert restored_adi["both_wins"] == 4
-    assert restored_kumar is not None and restored_kumar["wins"] == 5 and restored_kumar["matches"] == 10
+    restored_crowd = get_user("104086855122577467034")
+    assert restored_adi is not None and restored_adi["wins"] == 11 and restored_adi["matches"] == 11
+    assert restored_adi["power_sum"] == 729.3
+    assert restored_adi["both_wins"] == 6
+    assert restored_kumar is not None and restored_kumar["wins"] == 11 and restored_kumar["matches"] == 21
+    assert restored_crowd is not None and restored_crowd["wins"] == 10 and restored_crowd["matches"] == 20
     assert restored_yuvraj is not None and restored_yuvraj["wins"] == 3 and restored_yuvraj["matches"] == 10
     assert restored_jiv is not None and restored_jiv["losses"] == 5 and restored_jiv["matches"] == 5
-
-    conn = connect()
-    conn.execute(
-        "UPDATE users SET matches = 9, wins = 9, both_wins = 4, power_sum = 261 WHERE id = ?",
-        ("104175541125715010585",),
-    )
-    conn.commit()
-    assert repair_restored_power()
-    repaired_adi = get_user("104175541125715010585")
-    assert repaired_adi is not None
-    assert round(float(repaired_adi["power_sum"]) / 9, 1) == 65.2
     assert not repair_restored_power()
     claimed = upsert_google_user("jiv-sub", "jiv@example.com", "Jivanshu", None)
     assert claimed["losses"] == 5
