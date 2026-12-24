@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import random
+import time
 import uuid
 from dataclasses import dataclass, field
 
@@ -18,6 +19,7 @@ from app.schemas import (
 
 STARTING_CASH = 100
 TEAM_CAP = 5
+BID_SECONDS = 15
 PLAYERS: tuple[PlayerId, PlayerId] = ("p1", "p2")
 
 
@@ -57,6 +59,10 @@ class Match:
     ghost_caller: PlayerId | None = None
     rng: random.Random = field(default_factory=random.Random)
     battle: object | None = None
+    bid_deadline: float | None = None
+    bid_turn: PlayerId | None = None
+    sequential_bids: bool = False
+    forfeit_winner: PlayerId | None = None
 
 
 def other(player: PlayerId) -> PlayerId:
@@ -70,6 +76,8 @@ def choose_toss(match: Match) -> PlayerId:
 def _open_toss(match: Match, hero: Character, reason: str, bids: dict[str, int], paid: int) -> None:
     match.toss_winner = None
     match.toss_reason = reason
+    match.bid_deadline = None
+    match.bid_turn = None
     match.phase = "awaiting_toss"
     match.last_round = RoundReveal(
         hero=public_character(hero, reveal=True),
@@ -108,6 +116,78 @@ def public_draft(slot: OwnedHero, reveal: bool, reveal_forms: bool | None = None
         paid=slot.paid,
         method=slot.method,
     )
+
+
+def bid_seconds_left(match: Match) -> int | None:
+    if match.phase != "bidding" or match.bid_deadline is None:
+        return None
+    return max(0, int(match.bid_deadline - time.time() + 0.999))
+
+
+def open_bid_clock(match: Match, turn: PlayerId | None = None) -> None:
+    if match.phase != "bidding":
+        match.bid_deadline = None
+        match.bid_turn = None
+        return
+    match.bid_turn = turn if match.sequential_bids else None
+    match.bid_deadline = time.time() + BID_SECONDS
+
+
+def remaining_pack(match: Match) -> list[Character]:
+    if match.index >= len(match.pack):
+        return []
+    return match.pack[match.index :]
+
+
+def set_next_hero(match: Match, hero_id: str) -> Match:
+    if match.phase not in {"bidding", "awaiting_toss", "awaiting_choice", "roster_fill", "reveal"}:
+        raise GameError("The next hero can only be chosen during the draft")
+    target = None
+    for index in range(match.index, len(match.pack)):
+        if match.pack[index].id == hero_id:
+            target = index
+            break
+    if target is None:
+        raise GameError("That hero is not left in this pack")
+    if match.phase == "reveal":
+        # Swap into the upcoming slot so the slam stays ordinary.
+        upcoming = match.index + 1
+        if upcoming >= len(match.pack):
+            raise GameError("No next hero remains")
+        if target < upcoming:
+            raise GameError("That hero already left the block")
+        match.pack[upcoming], match.pack[target] = match.pack[target], match.pack[upcoming]
+        return match
+    match.pack[match.index], match.pack[target] = match.pack[target], match.pack[match.index]
+    return match
+
+
+def expire_bids(match: Match) -> Match:
+    if match.phase != "bidding" or match.bid_deadline is None:
+        return match
+    if time.time() < match.bid_deadline:
+        return match
+    if match.sequential_bids:
+        turn = match.bid_turn or "p1"
+        if match.bids[turn] is None:
+            place_bid(match, turn, 0)
+        return match
+    for pid in PLAYERS:
+        if match.bids[pid] is None:
+            place_bid(match, pid, 0)
+            if match.phase != "bidding":
+                break
+    return match
+
+
+def forfeit_match(match: Match, winner: PlayerId) -> Match:
+    if match.phase == "complete":
+        return match
+    match.forfeit_winner = winner
+    match.phase = "complete"
+    match.bid_deadline = None
+    match.bid_turn = None
+    return match
 
 
 def current_hero(match: Match) -> Character | None:
@@ -177,6 +257,10 @@ def to_state(match: Match, reveal: bool | None = None, reveal_forms: bool | None
         tossReason=match.toss_reason,
         ghostCaller=match.ghost_caller,
         battle=battle if battle is not None else None,  # type: ignore[arg-type]
+        bidDeadline=match.bid_deadline,
+        bidSecondsLeft=bid_seconds_left(match),
+        bidTurn=match.bid_turn,
+        forfeitWinner=match.forfeit_winner,
     )
 
 
@@ -199,8 +283,11 @@ def _sync_phase(match: Match) -> None:
         return
     if any(roster_full(match, pid) for pid in PLAYERS):
         match.phase = "roster_fill"
+        match.bid_deadline = None
+        match.bid_turn = None
     else:
         match.phase = "bidding"
+        open_bid_clock(match, "p1" if match.sequential_bids else None)
 
 
 def _award(match: Match, winner: PlayerId, hero: Character, paid: int, method: str) -> None:
@@ -217,6 +304,8 @@ def _hold_reveal(match: Match) -> None:
     match.bids = {"p1": None, "p2": None}
     match.toss_winner = None
     match.toss_reason = None
+    match.bid_deadline = None
+    match.bid_turn = None
     match.phase = "reveal"
 
 
@@ -246,6 +335,9 @@ def place_bid(match: Match, player: PlayerId, amount: int) -> Match:
 
     match.bids[player] = amount
     if match.bids["p1"] is None or match.bids["p2"] is None:
+        if match.sequential_bids:
+            waiting = "p2" if match.bids["p1"] is not None else "p1"
+            open_bid_clock(match, waiting)
         return match
 
     hero = match.pack[match.index]
@@ -260,6 +352,8 @@ def place_bid(match: Match, player: PlayerId, amount: int) -> Match:
         toss = choose_toss(match)
         match.toss_winner = toss
         match.toss_reason = "both_pass"
+        match.bid_deadline = None
+        match.bid_turn = None
         match.phase = "awaiting_choice"
         match.last_round = RoundReveal(
             hero=public_character(hero, reveal=True),
@@ -387,15 +481,18 @@ def assign_remaining(match: Match) -> Match:
     return match
 
 
-def new_match(match_id: str, player1: str, player2: str) -> Match:
-    return Match(
+def new_match(match_id: str, player1: str, player2: str, sequential_bids: bool = False) -> Match:
+    match = Match(
         id=match_id,
         players={
             "p1": Player(id="p1", name=player1.strip()),
             "p2": Player(id="p2", name=player2.strip()),
         },
         pack=draw_balanced_pack(),
+        sequential_bids=sequential_bids,
     )
+    open_bid_clock(match, "p1" if sequential_bids else None)
+    return match
 
 
 def new_match_id() -> str:

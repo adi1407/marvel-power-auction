@@ -7,7 +7,7 @@ from pydantic import BaseModel, Field
 PlayerId = Literal["p1", "p2"]
 Phase = Literal["lobby", "bidding", "awaiting_toss", "awaiting_choice", "roster_fill", "reveal", "battle", "complete"]
 ChoiceAction = Literal["take", "assign"]
-RoomMode = Literal["local", "online"]
+RoomMode = Literal["local", "online", "computer"]
 SeatRole = Literal["player", "spectator"]
 JoinSeat = Literal["player", "spectator"]
 
@@ -65,6 +65,20 @@ class GhostSettingsRequest(BaseModel):
     toss: bool | None = None
     forms: bool | None = None
     armed: bool | None = None
+
+
+class SeatRivalRequest(BaseModel):
+    token: str = Field(min_length=8, max_length=64)
+    name: str = Field(min_length=1, max_length=24)
+
+
+class NextHeroRequest(BaseModel):
+    token: str = Field(min_length=8, max_length=64)
+    heroId: str = Field(min_length=1, max_length=64)
+
+
+class HeartbeatRequest(BaseModel):
+    token: str = Field(min_length=8, max_length=64)
 
 
 class PublicCharacter(BaseModel):
@@ -156,6 +170,11 @@ class MatchState(BaseModel):
     tossReason: str | None = None
     ghostCaller: PlayerId | None = None
     battle: BattleState | None = None
+    bidDeadline: float | None = None
+    bidSecondsLeft: int | None = None
+    bidTurn: PlayerId | None = None
+    remainingHeroes: list[PublicCharacter] = Field(default_factory=list)
+    forfeitWinner: PlayerId | None = None
 
 
 class SeatView(BaseModel):
@@ -174,6 +193,7 @@ class RoomViewer(BaseModel):
     ghostRatings: bool = False
     ghostToss: bool = False
     ghostForms: bool = False
+    connected: bool = True
 
 
 class RoomState(BaseModel):
@@ -189,6 +209,8 @@ class RoomState(BaseModel):
     match: MatchState | None = None
     sharePath: str
     rematchCode: str | None = None
+    p1Connected: bool = True
+    p2Connected: bool = True
 
 
 class RoomAuthResponse(BaseModel):
@@ -196,6 +218,17 @@ class RoomAuthResponse(BaseModel):
     token: str
     role: SeatRole
     playerId: PlayerId | None = None
+
+
+class MatchHistoryItem(BaseModel):
+    matchId: str
+    opponent: str
+    outcome: str
+    bothWin: bool = False
+    averagePower: float | None = None
+    mode: str
+    ranked: bool = True
+    playedAt: str
 
 
 class UserProfile(BaseModel):
@@ -213,6 +246,9 @@ class UserProfile(BaseModel):
     rank: int | None = None
     ghost: bool = False
     usernameSet: bool = False
+    streak: int = 0
+    lastResult: str | None = None
+    recentMatches: list[MatchHistoryItem] = Field(default_factory=list)
 
 
 class AuthResponse(BaseModel):
@@ -233,3 +269,4 @@ class VerdictResponse(BaseModel):
     bothWinner: PlayerId | None = None
     battleWinner: PlayerId | None = None
     battleDraw: bool = False
+    forfeitWinner: PlayerId | None = None
