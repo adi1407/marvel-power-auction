@@ -59,7 +59,9 @@ def build_verdict(match: Match, public_players: list[PublicPlayer]) -> VerdictRe
     battle = match.battle
     winner = None
     draw = False
-    if battle is not None:
+    if match.forfeit_winner:
+        winner = match.forfeit_winner
+    elif battle is not None:
         winner = battle.winner
         draw = bool(battle.draw)
     elif not p1.team and not p2.team:
@@ -88,7 +90,11 @@ def build_verdict(match: Match, public_players: list[PublicPlayer]) -> VerdictRe
             both_winner = "p2"
 
     reasons: list[str] = []
-    if battle is not None:
+    if match.forfeit_winner:
+        champ = p1 if winner == "p1" else p2
+        rival = p2 if winner == "p1" else p1
+        reasons.append(f"{rival.name} left the hall, so {champ.name} takes the match.")
+    elif battle is not None:
         if draw:
             reasons.append("The last clash dropped both final heroes, and the hall could not split the field.")
         else:
@@ -111,7 +117,7 @@ def build_verdict(match: Match, public_players: list[PublicPlayer]) -> VerdictRe
         elif winner:
             reasons.append("The battle decided the match. Draft average is recorded for rank, but it did not crown the winner.")
 
-    if not p1.team or not p2.team:
+    if not match.forfeit_winner and (not p1.team or not p2.team):
         empty = p1.name if not p1.team else p2.name
         reasons.append(f"{empty} finished with no heroes, so the other roster takes the field by forfeit.")
     elif avg1 is not None and avg2 is not None:
@@ -162,7 +168,10 @@ def build_verdict(match: Match, public_players: list[PublicPlayer]) -> VerdictRe
         if cosmic:
             reasons.append("Cosmic presence on the board: " + ", ".join(cosmic) + ".")
 
-    if draw:
+    if match.forfeit_winner:
+        champ = p1.name if winner == "p1" else p2.name
+        headline = f"{champ} wins. The rival left the hall."
+    elif draw:
         headline = "The hall calls the battle a draw."
     else:
         champ = p1.name if winner == "p1" else p2.name
@@ -181,4 +190,5 @@ def build_verdict(match: Match, public_players: list[PublicPlayer]) -> VerdictRe
         bothWinner=both_winner,  # type: ignore[arg-type]
         battleWinner=winner if battle is not None else None,  # type: ignore[arg-type]
         battleDraw=bool(battle.draw) if battle is not None else draw,
+        forfeitWinner=match.forfeit_winner,
     )

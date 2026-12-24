@@ -28,10 +28,13 @@ from app.schemas import (
     GhostArmRequest,
     GhostSettingsRequest,
     GoogleAuthRequest,
+    HeartbeatRequest,
     JoinRoomRequest,
+    NextHeroRequest,
     PublicCharacter,
     RoomAuthResponse,
     RoomState,
+    SeatRivalRequest,
     TokenRequest,
     TossRequest,
     UsernameRequest,
@@ -189,8 +192,54 @@ def join_room(code: str, payload: JoinRoomRequest, authorization: str | None = H
 @app.get("/rooms/{code}", response_model=RoomState)
 def get_room(code: str, token: str | None = Query(default=None)) -> RoomState:
     try:
+        if token:
+            return ROOMS.heartbeat(code, token)
         room = ROOMS.get(code)
         return ROOMS.view(room, token)
+    except GameError as exc:
+        _raise(exc)
+        raise
+
+
+@app.post("/rooms/{code}/heartbeat", response_model=RoomState)
+def heartbeat_room(code: str, payload: HeartbeatRequest) -> RoomState:
+    try:
+        return ROOMS.heartbeat(code, payload.token)
+    except GameError as exc:
+        _raise(exc)
+        raise
+
+
+@app.post("/rooms/{code}/leave", response_model=RoomState)
+def leave_room(code: str, payload: TokenRequest) -> RoomState:
+    try:
+        return ROOMS.leave(code, payload.token)
+    except GameError as exc:
+        _raise(exc)
+        raise
+
+
+@app.post("/rooms/{code}/seat-rival", response_model=RoomState)
+def seat_rival(
+    code: str,
+    payload: SeatRivalRequest,
+    authorization: str | None = Header(default=None),
+) -> RoomState:
+    try:
+        return ROOMS.seat_rival(code, payload.token, payload.name, current_user(authorization))
+    except GameError as exc:
+        _raise(exc)
+        raise
+
+
+@app.post("/rooms/{code}/next-hero", response_model=RoomState)
+def next_hero(
+    code: str,
+    payload: NextHeroRequest,
+    authorization: str | None = Header(default=None),
+) -> RoomState:
+    try:
+        return ROOMS.choose_next_hero(code, payload.token, payload.heroId, current_user(authorization))
     except GameError as exc:
         _raise(exc)
         raise
@@ -282,6 +331,8 @@ def verdict(code: str) -> VerdictResponse:
         close_battle(match)
     if match.phase != "complete":
         raise HTTPException(status_code=400, detail="The battle is still in progress")
+    if room.mode == "computer" and room.stats_recorded and match.forfeit_winner is None and match.battle is None:
+        raise HTTPException(status_code=400, detail="This computer match was abandoned")
     result = build_verdict(match, revealed_players(match))
     record_room_result(room, result)
     return result

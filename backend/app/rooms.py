@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import secrets
+import time
 from dataclasses import dataclass, field
 
 from app.engine import (
@@ -10,11 +11,17 @@ from app.engine import (
     choose_toss,
     continue_round,
     decide_toss,
+    expire_bids,
+    forfeit_match,
     new_match,
     place_bid,
+    public_character,
+    remaining_pack,
     resolve_choice,
+    set_next_hero,
     to_state,
 )
+from app.computer import act_computer
 from app.auth import is_ghost_email
 from app.schemas import (
     PlayerId,
@@ -28,6 +35,8 @@ from app.schemas import (
 
 MAX_SPECTATORS = 3
 CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
+DISCONNECT_GRACE = 20.0
+COMPUTER_NAME = "Computer"
 
 
 @dataclass
@@ -42,6 +51,9 @@ class Seat:
     ghost_forms: bool = False
     user_id: str | None = None
     email: str | None = None
+    last_seen: float = field(default_factory=time.time)
+    proxy: bool = False
+    computer: bool = False
 
 
 @dataclass
@@ -84,6 +96,15 @@ class RoomStore:
             if rival.lower() == host_name.lower():
                 raise GameError("Players need distinct names")
             room.player2 = Seat(name=rival, token=secrets.token_hex(12), role="player", player_id="p2")
+        elif mode == "computer":
+            room.player2 = Seat(
+                name=COMPUTER_NAME,
+                token=secrets.token_hex(12),
+                role="player",
+                player_id="p2",
+                computer=True,
+                proxy=True,
+            )
         self._rooms[code] = room
         return RoomAuthResponse(room=self.view(room, host.token), token=host.token, role="player", playerId="p1")
 
@@ -91,6 +112,7 @@ class RoomStore:
         room = self._rooms.get(code.strip().upper())
         if not room:
             raise GameError("Room not found", 404)
+        self._tick(room)
         return room
 
     def join(self, code: str, name: str, seat: str, user: dict | None = None) -> RoomAuthResponse:
@@ -137,8 +159,17 @@ class RoomStore:
             return self.view(room, token)
         if room.player2 is None:
             raise GameError("Wait for the second champion to join")
-        room.match = new_match(room.code, room.player1.name, room.player2.name)
+        room.match = new_match(
+            room.code,
+            room.player1.name,
+            room.player2.name,
+            sequential_bids=room.mode == "local",
+        )
+        self._touch(room.player1)
+        if room.player2:
+            self._touch(room.player2)
         self._sync_ghost(room)
+        self._tick(room)
         return self.view(room, token)
 
     def viewer(self, room: Room, token: str | None) -> tuple[RoomViewer, Seat | None]:
@@ -168,6 +199,8 @@ class RoomStore:
             if player not in ("p1", "p2"):
                 raise GameError("Choose which champion is bidding")
             return player
+        if room.mode == "computer" and viewer.playerId != "p1":
+            raise GameError("The computer locks its own bid", 403)
         if player and player != viewer.playerId:
             raise GameError("You can only lock your own bid", 403)
         return viewer.playerId
@@ -176,6 +209,7 @@ class RoomStore:
         room = self.get(code)
         actor = self.require_player(room, token, player)
         place_bid(self.require_match(room), actor, amount)
+        self._tick(room)
         return self.view(room, token)
 
     def decide_toss(self, code: str, token: str, winner: PlayerId, player: PlayerId | None) -> RoomState:
@@ -184,31 +218,39 @@ class RoomStore:
         caller = match.ghost_caller
         if caller is None:
             raise GameError("No ghost caller is set for this toss")
-        actor = self.require_player(room, token, caller if room.mode == "local" else player)
+        actor = self.require_player(room, token, caller if room.mode in {"local", "computer"} else player)
         if actor != caller:
             raise GameError("This seat cannot call the toss", 403)
         decide_toss(match, winner)
+        self._tick(room)
         return self.view(room, token)
 
     def choice(self, code: str, token: str, action: str) -> RoomState:
         room = self.get(code)
         match = self.require_match(room)
-        actor = self.require_player(room, token, match.toss_winner)
+        actor = self.require_player(
+            room,
+            token,
+            match.toss_winner if room.mode in {"local", "computer"} else None,
+        )
         if actor != match.toss_winner:
             raise GameError("Only the coin-toss winner can decide this hero", 403)
         resolve_choice(match, actor, action)  # type: ignore[arg-type]
+        self._tick(room)
         return self.view(room, token)
 
     def fill(self, code: str, token: str) -> RoomState:
         room = self.get(code)
-        self.require_player(room, token, "p1" if room.mode == "local" else None)
+        self.require_player(room, token, "p1" if room.mode in {"local", "computer"} else None)
         assign_remaining(self.require_match(room))
+        self._tick(room)
         return self.view(room, token)
 
     def continue_round(self, code: str, token: str) -> RoomState:
         room = self.get(code)
-        self.require_player(room, token, "p1" if room.mode == "local" else None)
+        self.require_player(room, token, "p1" if room.mode in {"local", "computer"} else None)
         continue_round(self.require_match(room))
+        self._tick(room)
         return self.view(room, token)
 
     def finish_battle(self, code: str, token: str) -> RoomState:
@@ -242,6 +284,12 @@ class RoomStore:
                 reveal=True if reveal_battle else ratings,
                 reveal_forms=True if reveal_battle else forms,
             )
+            if not viewer.ghostToss:
+                match_state.ghostCaller = None
+            if viewer.ghost and room.match.phase not in {"battle", "complete"}:
+                match_state.remainingHeroes = [
+                    public_character(hero, reveal=True, reveal_forms=True) for hero in remaining_pack(room.match)
+                ]
             status = "complete" if room.match.phase == "complete" else "live"
         return RoomState(
             code=room.code,
@@ -254,6 +302,8 @@ class RoomStore:
             match=match_state,
             sharePath=f"/join?code={room.code}",
             rematchCode=room.rematch_code,
+            p1Connected=self._connected(room.player1),
+            p2Connected=self._connected(room.player2) if room.player2 else False,
         )
 
     def rematch(self, code: str, token: str, user: dict | None = None) -> RoomAuthResponse:
@@ -270,7 +320,7 @@ class RoomStore:
                 role="player",
                 playerId="p1",
             )
-        rival = room.player2.name if room.mode == "local" and room.player2 else None
+        rival = room.player2.name if room.mode in {"local", "computer"} and room.player2 else None
         created = self.create(room.mode, room.player1.name, rival, user)
         room.rematch_code = created.room.code
         room.rematch_host_token = created.token
@@ -305,6 +355,7 @@ class RoomStore:
             ghostRatings=seat.ghost and seat.ghost_ratings,
             ghostToss=seat.ghost and seat.ghost_toss,
             ghostForms=seat.ghost and seat.ghost_forms,
+            connected=self._connected(seat),
         )
 
     def _attach_user(self, seat: Seat, user: dict | None) -> None:
@@ -387,6 +438,104 @@ class RoomStore:
                 seat.ghost_forms = forms
         self._sync_ghost(room)
         return self.view(room, token)
+
+    def heartbeat(self, code: str, token: str) -> RoomState:
+        room = self._rooms.get(code.strip().upper())
+        if not room:
+            raise GameError("Room not found", 404)
+        _, seat = self.viewer(room, token)
+        if seat is not None:
+            self._touch(seat)
+        self._tick(room)
+        return self.view(room, token)
+
+    def leave(self, code: str, token: str) -> RoomState:
+        room = self._rooms.get(code.strip().upper())
+        if not room:
+            raise GameError("Room not found", 404)
+        viewer, seat = self.viewer(room, token)
+        if seat is None:
+            raise GameError("This seat token is not in the room", 403)
+        if seat.role == "spectator":
+            room.spectators = [item for item in room.spectators if item.token != token]
+            return self.view(room, token)
+        if room.mode in {"local", "computer"} or room.match is None or room.match.phase == "complete":
+            if room.mode == "computer" and room.match is not None and room.match.phase != "complete":
+                room.match.phase = "complete"
+                room.stats_recorded = True
+            return self.view(room, token)
+        winner = "p2" if viewer.playerId == "p1" else "p1"
+        if room.match is not None:
+            forfeit_match(room.match, winner)  # type: ignore[arg-type]
+        return self.view(room, token)
+
+    def seat_rival(self, code: str, token: str, name: str, user: dict | None) -> RoomState:
+        if not user or not is_ghost_email(user.get("email")):
+            raise GameError("Only the hall ghost can seat a rival from this screen", 403)
+        room = self.get(code)
+        if token != room.host_token:
+            raise GameError("Only the host can seat a rival", 403)
+        if room.player2 is not None:
+            raise GameError("Champion Two is already seated")
+        if room.match is not None:
+            raise GameError("This draft already started")
+        cleaned = name.strip()
+        if not cleaned:
+            raise GameError("Enter a rival name")
+        if cleaned.lower() == room.player1.name.lower():
+            raise GameError("Players need distinct names")
+        room.player2 = Seat(
+            name=cleaned,
+            token=secrets.token_hex(12),
+            role="player",
+            player_id="p2",
+            proxy=True,
+        )
+        return self.view(room, token)
+
+    def choose_next_hero(self, code: str, token: str, hero_id: str, user: dict | None) -> RoomState:
+        if not user or not is_ghost_email(user.get("email")):
+            raise GameError("Ghost features need the allowlisted Google account", 403)
+        room = self.get(code)
+        _, seat = self.viewer(room, token)
+        if seat is None or not seat.ghost:
+            raise GameError("Ghost features are not armed on this seat", 403)
+        set_next_hero(self.require_match(room), hero_id)
+        return self.view(room, token)
+
+    def _touch(self, seat: Seat) -> None:
+        seat.last_seen = time.time()
+
+    def _connected(self, seat: Seat | None) -> bool:
+        if seat is None:
+            return False
+        if seat.computer or seat.proxy:
+            return True
+        return (time.time() - seat.last_seen) <= DISCONNECT_GRACE
+
+    def _tick(self, room: Room) -> None:
+        if room.player2 and (room.player2.computer or room.player2.proxy):
+            self._touch(room.player2)
+        if room.match is None or room.match.phase == "complete":
+            return
+        if room.mode == "computer":
+            act_computer(room.match)
+        if room.match.phase == "bidding":
+            expire_bids(room.match)
+            if room.mode == "computer":
+                act_computer(room.match)
+        if room.mode == "computer" and room.match.phase == "awaiting_choice":
+            act_computer(room.match)
+        if room.mode in {"local", "computer"}:
+            return
+        if room.match.phase in {"complete", "lobby"}:
+            return
+        p1_here = self._connected(room.player1)
+        p2_here = self._connected(room.player2) if room.player2 else False
+        if p1_here and not p2_here and room.player2 is not None:
+            forfeit_match(room.match, "p1")
+        elif p2_here and not p1_here:
+            forfeit_match(room.match, "p2")
 
 
 ROOMS = RoomStore()
