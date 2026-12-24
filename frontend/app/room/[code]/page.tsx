@@ -1,5 +1,6 @@
 import { Suspense } from "react";
 import { MatchArena } from "@/components/MatchArena";
+import { StatusScreen } from "@/components/StatusPanel";
 
 async function RoomLoader({ params }: { params: Promise<{ code: string }> }) {
   const { code } = await params;
@@ -8,7 +9,7 @@ async function RoomLoader({ params }: { params: Promise<{ code: string }> }) {
 
 export default function RoomPage({ params }: { params: Promise<{ code: string }> }) {
   return (
-    <Suspense fallback={<main className="grid flex-1 place-items-center text-[#f0c14b]">Lighting the arena...</main>}>
+    <Suspense fallback={<StatusScreen message="Lighting the arena..." />}>
       <RoomLoader params={params} />
     </Suspense>
   );

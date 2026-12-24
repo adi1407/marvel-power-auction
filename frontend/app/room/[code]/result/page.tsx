@@ -1,5 +1,6 @@
 import { Suspense } from "react";
 import { ResultView } from "@/components/ResultView";
+import { StatusScreen } from "@/components/StatusPanel";
 
 async function ResultLoader({ params }: { params: Promise<{ code: string }> }) {
   const { code } = await params;
@@ -8,7 +9,7 @@ async function ResultLoader({ params }: { params: Promise<{ code: string }> }) {
 
 export default function RoomResultPage({ params }: { params: Promise<{ code: string }> }) {
   return (
-    <Suspense fallback={<main className="grid flex-1 place-items-center text-[#f0c14b]">The hall is reading the field...</main>}>
+    <Suspense fallback={<StatusScreen message="The hall is reading the field..." />}>
       <ResultLoader params={params} />
     </Suspense>
   );

@@ -66,7 +66,7 @@ export function JoinForm({ initialCode }: { initialCode: string }) {
   }
 
   return (
-    <main className="page-shell max-w-xl">
+    <main className="page-shell">
       <Link href="/" className="text-sm uppercase tracking-[0.24em] text-[#f0c14b]">
         Back to hall
       </Link>

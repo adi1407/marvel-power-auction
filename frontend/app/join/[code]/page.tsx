@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import { StatusScreen } from "@/components/StatusPanel";
 import { JoinForm } from "../JoinForm";
 
 async function JoinCodeLoader({ params }: { params: Promise<{ code: string }> }) {
@@ -8,7 +9,7 @@ async function JoinCodeLoader({ params }: { params: Promise<{ code: string }> })
 
 export default function JoinCodePage({ params }: { params: Promise<{ code: string }> }) {
   return (
-    <Suspense fallback={<main className="grid flex-1 place-items-center text-[#f0c14b]">Opening the gate...</main>}>
+    <Suspense fallback={<StatusScreen message="Opening the gate..." />}>
       <JoinCodeLoader params={params} />
     </Suspense>
   );

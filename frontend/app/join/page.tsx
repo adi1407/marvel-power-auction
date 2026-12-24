@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import { StatusScreen } from "@/components/StatusPanel";
 import { JoinForm } from "./JoinForm";
 
 async function JoinLoader({ searchParams }: { searchParams: Promise<{ code?: string }> }) {
@@ -8,7 +9,7 @@ async function JoinLoader({ searchParams }: { searchParams: Promise<{ code?: str
 
 export default function JoinPage({ searchParams }: { searchParams: Promise<{ code?: string }> }) {
   return (
-    <Suspense fallback={<main className="grid flex-1 place-items-center text-[#f0c14b]">Opening the gate...</main>}>
+    <Suspense fallback={<StatusScreen message="Opening the gate..." />}>
       <JoinLoader searchParams={searchParams} />
     </Suspense>
   );
