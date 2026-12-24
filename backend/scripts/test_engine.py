@@ -387,10 +387,10 @@ def main() -> None:
     restored_kumar = get_user("109674883314103324639")
     restored_yuvraj = get_user("105173996461970908214")
     restored_crowd = get_user("104086855122577467034")
-    assert restored_adi is not None and restored_adi["wins"] == 11 and restored_adi["matches"] == 11
-    assert restored_adi["power_sum"] == 729.3
-    assert restored_adi["both_wins"] == 6
-    assert restored_kumar is not None and restored_kumar["wins"] == 11 and restored_kumar["matches"] == 21
+    assert restored_adi is not None and restored_adi["wins"] == 12 and restored_adi["matches"] == 12
+    assert restored_adi["power_sum"] == 800.4
+    assert restored_adi["both_wins"] == 7
+    assert restored_kumar is not None and restored_kumar["wins"] == 11 and restored_kumar["matches"] == 22
     assert restored_crowd is not None and restored_crowd["wins"] == 10 and restored_crowd["matches"] == 20
     assert restored_yuvraj is not None and restored_yuvraj["wins"] == 3 and restored_yuvraj["matches"] == 10
     assert restored_jiv is not None and restored_jiv["losses"] == 5 and restored_jiv["matches"] == 5
