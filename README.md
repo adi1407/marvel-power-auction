@@ -46,9 +46,10 @@ Google Analytics loads through Google Tag Manager container `GTM-P33CJXHH`, whic
 ## Rules
 
 - A balanced pack of 10 is drawn from the roster.
-- Heroes appear one at a time. Both players lock a secret bid or pass.
-- Highest bid wins and pays. Equal bids use a coin toss.
-- If both pass, the toss winner takes the hero for free or assigns them to the rival.
+- Heroes appear one at a time. Champion One opens odd cards; Champion Two opens even cards. The opener has 15 seconds to bid at least $1, or Skip.
+- After every raise, the other champion has 5 seconds to bid strictly higher, or Skip. Highest live bid takes the hero and pays.
+- If the opener skips or misses, the rival may take that hero for $0 or also Skip. If both skip, the hero is discarded and replaced.
+- Each champion starts with 2 skips. Each draft win adds 1 skip.
 - Each team holds five heroes. After one roster is full, the remaining cards fly to the rival one by one.
 - Card power, tier, and hidden forms stay sealed until the battle.
 - After both teams finish with five heroes, they fight one by one. Health equals power, and a hero at 0 stays out.

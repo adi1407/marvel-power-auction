@@ -379,23 +379,61 @@ body::before {
 }
 
 .tier-street {
-  --foil: linear-gradient(135deg, #d9dee7, #6d7684 40%, #f4f7fb 70%, #4d5560);
+  --foil: linear-gradient(135deg, #e8c39a, #8a5a32 38%, #f0d2ae 68%, #5a3418);
 }
 
 .tier-hero {
-  --foil: linear-gradient(135deg, #ffb3ad, #e10600 38%, #ffd2a8 68%, #7a0400);
+  --foil: linear-gradient(145deg, #d7dde6, #8b1d1a 34%, #e10600 62%, #4b5563);
 }
 
 .tier-elite {
-  --foil: linear-gradient(135deg, #fff1b8, #d4a017 36%, #fff7d6 64%, #8a5a00);
+  --foil: linear-gradient(135deg, #fff4c4, #d4a017 32%, #fff8dc 58%, #8a5a00 82%, #f0c14b);
 }
 
 .tier-cosmic {
-  --foil: linear-gradient(135deg, #9af0ff, #7a5cff 28%, #ff4fd8 58%, #f0c14b 82%, #9af0ff);
+  --foil: linear-gradient(135deg, #9af0ff, #7a5cff 24%, #ff4fd8 52%, #f0c14b 78%, #9af0ff);
 }
 
 .tier-hidden {
   --foil: linear-gradient(135deg, #f0c14b, #7a1d16 42%, #f6efe2 70%, #3a1010);
+}
+
+.marvel-card.is-revealed.tier-street {
+  box-shadow:
+    0 24px 50px rgba(0, 0, 0, 0.55),
+    0 0 0 1px rgba(184, 122, 72, 0.55),
+    0 0 28px rgba(138, 90, 50, 0.28);
+}
+
+.marvel-card.is-revealed.tier-hero {
+  box-shadow:
+    0 24px 50px rgba(0, 0, 0, 0.55),
+    0 0 0 1px rgba(180, 190, 204, 0.45),
+    0 0 28px rgba(225, 6, 0, 0.28);
+}
+
+.marvel-card.is-revealed.tier-elite {
+  box-shadow:
+    0 24px 50px rgba(0, 0, 0, 0.55),
+    0 0 0 1px rgba(240, 193, 75, 0.7),
+    0 0 32px rgba(212, 160, 23, 0.34);
+}
+
+.marvel-card.is-revealed.tier-cosmic {
+  box-shadow:
+    0 24px 50px rgba(0, 0, 0, 0.55),
+    0 0 0 1px rgba(154, 240, 255, 0.55),
+    0 0 36px rgba(122, 92, 255, 0.38);
+}
+
+.marvel-card.is-revealed .marvel-card-foil {
+  padding: 4px;
+}
+
+.marvel-card.is-revealed.tier-cosmic .marvel-card-foil::after {
+  background:
+    linear-gradient(115deg, transparent 28%, rgba(255, 255, 255, 0.42) 48%, transparent 64%),
+    repeating-linear-gradient(135deg, transparent 0 10px, rgba(255, 255, 255, 0.08) 10px 12px);
 }
 
 .slam-flash {
@@ -404,6 +442,61 @@ body::before {
   inset: 0;
   background: radial-gradient(circle, rgba(255, 236, 180, 0.45), transparent 55%);
   animation: slam-flash 520ms ease-out forwards;
+}
+
+.slam-flash.slam-lightning {
+  background:
+    linear-gradient(180deg, rgba(180, 220, 255, 0.55), transparent 42%),
+    radial-gradient(circle, rgba(155, 210, 255, 0.5), transparent 58%);
+}
+
+.slam-flash.slam-web {
+  background:
+    repeating-radial-gradient(circle at 50% 40%, rgba(246, 239, 226, 0.18) 0 2px, transparent 2px 16px),
+    radial-gradient(circle, rgba(246, 239, 226, 0.35), transparent 58%);
+}
+
+.slam-flash.slam-mystic {
+  background: radial-gradient(circle, rgba(186, 120, 255, 0.5), transparent 58%);
+}
+
+.slam-flash.slam-fire {
+  background: radial-gradient(circle, rgba(255, 122, 48, 0.55), transparent 58%);
+}
+
+.slam-flash.slam-metal {
+  background: radial-gradient(circle, rgba(196, 206, 220, 0.48), transparent 58%);
+}
+
+.auctioneer-strip {
+  width: 100%;
+  margin-bottom: 10px;
+  border-radius: 999px;
+  border: 1px solid rgba(240, 193, 75, 0.28);
+  padding: 8px 14px;
+  text-align: center;
+  font-size: 12px;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: #f0c14b;
+  background: rgba(8, 5, 8, 0.72);
+}
+
+.auctioneer-strip.is-hot {
+  color: #ff7a73;
+  border-color: rgba(255, 122, 115, 0.45);
+}
+
+.raise-flash {
+  margin-top: 6px;
+  font-size: 12px;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: #ff7a73;
+}
+
+.arena-bid-dock {
+  width: 100%;
 }
 
 @keyframes holo-sweep {
@@ -658,6 +751,14 @@ body::before {
   color: #ff7a73;
 }
 
+.skip-flash {
+  margin-top: 4px;
+  font-size: 12px;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: #f0c14b;
+}
+
 .presence {
   border: 1px solid rgba(240, 193, 75, 0.28);
   border-radius: 999px;
@@ -756,6 +857,48 @@ body::before {
 @media (max-width: 767px) {
   .arena-center {
     order: -1;
+  }
+
+  .arena-shell {
+    gap: 0.5rem;
+    padding-top: 0.5rem;
+    padding-bottom: 20rem;
+  }
+
+  .arena-share-row {
+    display: none;
+  }
+
+  .arena-toolbar {
+    gap: 0.5rem;
+  }
+
+  .arena-card-stage {
+    min-height: 180px;
+  }
+
+  .arena-bid-dock {
+    position: fixed;
+    left: 12px;
+    right: 12px;
+    bottom: 8px;
+    z-index: 28;
+    max-height: min(52vh, 440px);
+    overflow: auto;
+    padding: 12px;
+    background: linear-gradient(180deg, rgba(10, 8, 12, 0.96), rgba(7, 6, 10, 0.98));
+  }
+
+  .arena-bid-help {
+    display: none;
+  }
+
+  .arena-bid-dock h2 {
+    font-size: 1.6rem;
+  }
+
+  .arena-bid-dock .text-5xl {
+    font-size: 2.2rem;
   }
 
   .site-header {
@@ -873,7 +1016,9 @@ body::before {
 @media (prefers-reduced-motion: reduce) {
   .marvel-card-foil::after,
   .slam-flash,
-  .hp-fill {
+  .hp-fill,
+  .auctioneer-strip,
+  .raise-flash {
     animation: none;
     transition: none;
   }

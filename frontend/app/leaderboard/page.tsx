@@ -3,20 +3,24 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { StatusPanel } from "@/components/StatusPanel";
-import { getLeaderboard } from "@/lib/api";
+import { getHallFeats, getLeaderboard } from "@/lib/api";
 import { readUser } from "@/lib/auth";
-import type { UserProfile } from "@/lib/types";
+import type { HallFeat, UserProfile } from "@/lib/types";
 
 export default function LeaderboardPage() {
   const [rows, setRows] = useState<UserProfile[] | null>(null);
   const [error, setError] = useState("");
   const [me, setMe] = useState<string | null>(null);
+  const [feats, setFeats] = useState<HallFeat[]>([]);
 
   useEffect(() => {
     setMe(readUser()?.id ?? null);
     getLeaderboard()
       .then(setRows)
       .catch((err) => setError(err instanceof Error ? err.message : "Leaderboard unavailable"));
+    getHallFeats()
+      .then(setFeats)
+      .catch(() => setFeats([]));
   }, []);
 
   return (
@@ -24,6 +28,23 @@ export default function LeaderboardPage() {
       <p className="text-xs uppercase tracking-[0.32em] text-[#f0c14b]">Hall standings</p>
       <h1 className="display mt-2 text-5xl text-white md:text-7xl">Leaderboard</h1>
       <p className="mt-3 max-w-2xl text-[#d8cbb6]">Ranked by battle wins, then both wins, then average selected power.</p>
+      <section className="mt-8 grid gap-4 md:grid-cols-2">
+        {[
+          ["gods", "Hall of Gods", "Most expensive ranked pickup"],
+          ["shame", "Hall of Shame", "Best ranked $0 steal"],
+        ].map(([key, title, label]) => {
+          const feat = feats.find((item) => item.featKey === key);
+          return (
+            <article key={key} className="panel rounded-3xl p-6">
+              <p className="text-xs uppercase tracking-[0.28em] text-[#f0c14b]">{title}</p>
+              <h2 className="display mt-2 text-3xl text-white">{feat ? feat.heroName : "Waiting for a ranked match"}</h2>
+              <p className="mt-2 text-[#d8cbb6]">
+                {feat ? `${feat.champion} · $${feat.paid} · ${feat.power} power` : label}
+              </p>
+            </article>
+          );
+        })}
+      </section>
       {error ? (
         <section className="panel mt-6 rounded-3xl p-6">
           <p className="text-[#ff7a73]">{error}</p>

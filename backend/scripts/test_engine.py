@@ -11,13 +11,13 @@ os.environ["DATABASE_PATH"] = str(TEST_DB)
 from app.battle import close_battle, strike_damage
 from app.engine import (  # noqa: E402
     assign_remaining,
-    choose_toss,
     continue_round,
-    decide_toss,
+    expire_bids,
     new_match,
     place_bid,
     revealed_players,
-    resolve_choice,
+    skip_hero,
+    take_free,
     to_state,
 )
 from app.pack import draw_balanced_pack
@@ -25,7 +25,7 @@ from app.records import record_room_result
 from app.rooms import ROOMS
 from app.roster import load_roster
 from app.auth import choose_username, public_user, ranked_users
-from app.store import get_user, record_result, upsert_google_user
+from app.store import get_user, list_hall_feats, record_result, upsert_google_user
 from app.verdict import build_verdict
 
 BANNED = {"eternity", "living-tribunal", "one-above-all", "infinity", "death"}
@@ -46,13 +46,17 @@ def draft_until_battle(match) -> None:
             assign_remaining(match)
             continue
         if match.phase == "awaiting_choice":
-            resolve_choice(match, match.toss_winner, "take")
-            continue
+            raise AssertionError("secret-bid toss should not appear in the open auction")
         if match.phase == "awaiting_toss":
-            decide_toss(match, "p1")
+            raise AssertionError("secret-bid toss should not appear in the open auction")
+        if match.skip_offer:
+            take_free(match, match.bid_turn or "p1")
             continue
-        place_bid(match, "p1", min(match.players["p1"].cash, 12))
-        place_bid(match, "p2", 0)
+        turn = match.bid_turn or "p1"
+        if match.high_bidder is None:
+            place_bid(match, turn, min(match.players[turn].cash, 12))
+        else:
+            skip_hero(match, turn)
 
 
 def finish_match(match) -> None:
@@ -81,23 +85,17 @@ def finish_room(code: str, host_token: str, rival_token: str | None = None) -> N
         if match.phase == "roster_fill":
             ROOMS.fill(code, host_token)
             continue
-        if match.phase == "awaiting_choice":
-            token = host_token if match.toss_winner == "p1" or room.mode == "local" else (rival_token or host_token)
-            ROOMS.choice(code, token, "take")
-            continue
-        if match.phase == "awaiting_toss":
-            ROOMS.decide_toss(code, host_token, "p1", "p1" if room.mode == "local" else None)
-            continue
-        if room.mode == "local":
-            if match.bids["p1"] is None:
-                ROOMS.bid(code, host_token, min(match.players["p1"].cash, 12), "p1")
-            else:
-                ROOMS.bid(code, host_token, 0, "p2")
+        if match.phase in {"awaiting_choice", "awaiting_toss"}:
+            raise AssertionError("secret-bid toss should not appear in the open auction")
+        turn = match.bid_turn or "p1"
+        token = host_token if room.mode in {"local", "computer"} or turn == "p1" else (rival_token or host_token)
+        player = turn if room.mode == "local" else None
+        if match.skip_offer:
+            ROOMS.take(code, token, player)
+        elif match.high_bidder is None:
+            ROOMS.bid(code, token, min(match.players[turn].cash, 12), player)
         else:
-            if match.bids["p1"] is None:
-                ROOMS.bid(code, host_token, min(match.players["p1"].cash, 12), None)
-            else:
-                ROOMS.bid(code, rival_token or host_token, 0, None)
+            ROOMS.skip(code, token, player)
 
 
 def main() -> None:
@@ -126,30 +124,73 @@ def main() -> None:
     assert hidden.formsRevealed is False
 
     named = new_match("ADI-NAME", "Adi", "Steve")
-    place_bid(named, "p1", 0)
-    place_bid(named, "p2", 0)
-    assert named.phase == "awaiting_choice"
-    assert named.toss_winner in ("p1", "p2")
+    assert named.players["p1"].skips == 2
+    assert named.players["p2"].skips == 2
+    assert named.bid_turn == "p1"
+    place_bid(named, "p1", 3)
+    assert named.high_bid == 3 and named.high_bidder == "p1"
+    assert named.bid_turn == "p2"
+    try:
+        place_bid(named, "p2", 3)
+        raise AssertionError("equal raise should fail")
+    except Exception as exc:  # noqa: BLE001
+        assert "at least" in str(exc).lower() or "raise" in str(exc).lower()
+    place_bid(named, "p2", 4)
+    skip_hero(named, "p1")
+    assert named.phase == "reveal"
+    assert named.last_round is not None and named.last_round.winner == "p2"
+    assert named.last_round.paid == 4
+    assert named.players["p2"].skips == 3
 
-    called = new_match("GHOST-CALL", "Tony", "Steve")
-    called.ghost_caller = "p1"
-    place_bid(called, "p1", 0)
-    place_bid(called, "p2", 0)
-    assert called.phase == "awaiting_toss"
-    decide_toss(called, "p2")
-    assert called.toss_winner == "p2"
+    skipped = new_match("SKIP-FREE", "Tony", "Steve")
+    skip_hero(skipped, "p1")
+    assert skipped.skip_offer is True
+    assert skipped.bid_turn == "p2"
+    take_free(skipped, "p2")
+    assert skipped.phase == "reveal"
+    assert skipped.last_round is not None and skipped.last_round.method == "skip_take"
+    assert skipped.players["p2"].cash == 100
+    assert skipped.players["p2"].skips == 3
 
-    fair = new_match("FAIR-TOSS", "Tony", "Steve")
-    fair.rng.choice = lambda _players: "p2"  # type: ignore[method-assign]
-    assert choose_toss(fair) == "p2"
-    place_bid(fair, "p1", 0)
-    place_bid(fair, "p2", 0)
-    assert fair.toss_winner == "p2"
+    dumped = new_match("BOTH-SKIP", "Tony", "Steve")
+    first_id = dumped.pack[0].id
+    skip_hero(dumped, "p1")
+    skip_hero(dumped, "p2")
+    assert dumped.phase == "bidding"
+    assert dumped.replaced_hero is True
+    assert dumped.pack[0].id != first_id
+    assert dumped.bid_turn == "p1"
+
+    opened = new_match("EVEN-OPEN", "Tony", "Steve")
+    place_bid(opened, "p1", 2)
+    skip_hero(opened, "p2")
+    continue_round(opened)
+    assert opened.index == 1
+    assert opened.bid_turn == "p2"
+
+    clock_open = new_match("CLOCK-OPEN", "Tony", "Steve")
+    clock_open.bid_deadline = time.time() - 1
+    expire_bids(clock_open)
+    assert clock_open.skip_offer is True
+    assert clock_open.bid_turn == "p2"
+
+    clock_raise = new_match("CLOCK-RAISE", "Tony", "Steve")
+    place_bid(clock_raise, "p1", 5)
+    clock_raise.bid_deadline = time.time() - 1
+    expire_bids(clock_raise)
+    assert clock_raise.phase == "reveal"
+    assert clock_raise.last_round is not None and clock_raise.last_round.winner == "p1"
+    assert clock_raise.last_round.paid == 5
+
+    ghost_skips = new_match("GHOST-SKIP", "Tony", "Steve")
+    ghost_skips.players["p1"].unlimited_skips = True
+    ghost_skips.players["p1"].skips = 0
+    skip_hero(ghost_skips, "p1")
+    assert ghost_skips.skip_offer is True
 
     match = new_match("TEST02", "Tony", "Steve")
-    place_bid(match, "p1", 0)
-    place_bid(match, "p2", 0)
-    resolve_choice(match, match.toss_winner, "assign")
+    place_bid(match, "p1", 2)
+    skip_hero(match, "p2")
     draft_until_battle(match)
     assert match.phase == "battle"
     assert match.battle is not None
@@ -246,16 +287,21 @@ def main() -> None:
         assert "allowlisted" in str(exc).lower() or "ghost" in str(exc).lower()
 
     restored = ROOMS.arm_ghost(ghost_code, ghost_room.token, True, True, True, ghost_user)
-    ROOMS.bid(ghost_code, ghost_room.token, 0, None)
-    pending = ROOMS.bid(ghost_code, rival.token, 0, None)
-    assert pending.match is not None
-    assert pending.match.phase == "awaiting_toss"
-    rival_pending = ROOMS.view(ROOMS.get(ghost_code), rival.token)
-    assert rival_pending.match is not None
-    assert rival_pending.match.ghostCaller is None
-    called_room = ROOMS.decide_toss(ghost_code, ghost_room.token, "p2", None)
-    assert called_room.match is not None
-    assert called_room.match.tossWinner == "p2"
+    assert restored.match is not None
+    assert restored.match.players[0].unlimitedSkips is True
+    rival_skips = ROOMS.view(ROOMS.get(ghost_code), rival.token)
+    assert rival_skips.match is not None
+    assert rival_skips.match.players[0].unlimitedSkips is False
+    ghost_match = ROOMS.require_match(ROOMS.get(ghost_code))
+    ghost_match.players["p1"].unlimited_skips = True
+    ghost_match.players["p1"].skips = 0
+    skipped_room = ROOMS.skip(ghost_code, ghost_room.token, None)
+    assert skipped_room.match is not None
+    assert skipped_room.match.skipOffer is True
+    taken = ROOMS.take(ghost_code, rival.token, None)
+    assert taken.match is not None
+    assert taken.match.phase == "reveal"
+    assert taken.match.lastRound is not None and taken.match.lastRound.method == "skip_take"
 
     clock = ROOMS.create("online", "Jane", None)
     clock_rival = ROOMS.join(clock.room.code, "Thor", "player")
@@ -268,7 +314,9 @@ def main() -> None:
     room.match.bid_deadline = time.time() - 1
     timed = ROOMS.view(ROOMS.get(clock.room.code), clock.token)
     assert timed.match is not None
-    assert timed.match.phase in {"awaiting_choice", "awaiting_toss", "reveal"}
+    assert timed.match.phase == "bidding"
+    assert timed.match.skipOffer is True
+    assert timed.match.bidTurn == "p2"
 
     stay = ROOMS.create("online", "Wanda", None)
     stay_rival = ROOMS.join(stay.room.code, "Vision", "player")
@@ -286,7 +334,7 @@ def main() -> None:
     ROOMS.bid(cpu.room.code, cpu.token, 8, None)
     cpu_after = ROOMS.view(ROOMS.get(cpu.room.code), cpu.token)
     assert cpu_after.match is not None
-    assert cpu_after.match.players[1].locked or cpu_after.match.phase != "bidding"
+    assert cpu_after.match.highBid >= 8 or cpu_after.match.phase != "bidding" or cpu_after.match.skipOffer
 
     seat_host = ROOMS.create("online", "GhostHost", None, ghost_user)
     seated = ROOMS.seat_rival(seat_host.room.code, seat_host.token, "Named Rival", ghost_user)
@@ -317,16 +365,15 @@ def main() -> None:
         if match.phase == "roster_fill":
             ROOMS.fill(rematch_room.room.code, rematch_room.token)
             continue
-        if match.phase == "awaiting_choice":
-            ROOMS.choice(rematch_room.room.code, rematch_room.token, "take")
-            continue
-        if match.phase == "awaiting_toss":
-            ROOMS.decide_toss(rematch_room.room.code, rematch_room.token, "p1", "p1")
-            continue
-        if match.bids["p1"] is None:
-            ROOMS.bid(rematch_room.room.code, rematch_room.token, min(match.players["p1"].cash, 12), "p1")
+        if match.phase in {"awaiting_choice", "awaiting_toss"}:
+            raise AssertionError("secret-bid toss should not appear in the open auction")
+        turn = match.bid_turn or "p1"
+        if match.skip_offer:
+            ROOMS.take(rematch_room.room.code, rematch_room.token, turn)
+        elif match.high_bidder is None:
+            ROOMS.bid(rematch_room.room.code, rematch_room.token, min(match.players[turn].cash, 12), turn)
         else:
-            ROOMS.bid(rematch_room.room.code, rematch_room.token, 0, "p2")
+            ROOMS.skip(rematch_room.room.code, rematch_room.token, turn)
     live = ROOMS.view(ROOMS.get(rematch_room.room.code), rematch_room.token)
     assert live.status == "live"
     assert live.match is not None and live.match.phase == "battle"
@@ -364,6 +411,48 @@ def main() -> None:
         assert host_profile["both_wins"] == 1
     if stats_verdict.bothWinner == "p2":
         assert rival_profile["both_wins"] == 1
+    feats = {item["feat_key"]: item for item in list_hall_feats()}
+    assert "gods" in feats
+    assert feats["gods"]["paid"] >= 0
+
+    cpu_feats_before = list_hall_feats()
+    cpu_room = ROOMS.create("computer", "Peter", None, stats_host)
+    ROOMS.start(cpu_room.room.code, cpu_room.token)
+    cpu_guard = 0
+    while True:
+        cpu_guard += 1
+        if cpu_guard > 80:
+            raise AssertionError("computer draft stalled")
+        cpu_match_live = ROOMS.require_match(ROOMS.get(cpu_room.room.code))
+        if cpu_match_live.phase == "complete":
+            break
+        if cpu_match_live.phase == "battle":
+            ROOMS.finish_battle(cpu_room.room.code, cpu_room.token)
+            continue
+        if cpu_match_live.phase == "reveal":
+            ROOMS.continue_round(cpu_room.room.code, cpu_room.token)
+            continue
+        if cpu_match_live.phase == "roster_fill":
+            ROOMS.fill(cpu_room.room.code, cpu_room.token)
+            continue
+        if cpu_match_live.bid_turn == "p1":
+            if cpu_match_live.skip_offer:
+                ROOMS.take(cpu_room.room.code, cpu_room.token, None)
+            elif cpu_match_live.high_bidder is None:
+                ROOMS.bid(cpu_room.room.code, cpu_room.token, min(cpu_match_live.players["p1"].cash, 8), None)
+            elif cpu_match_live.players["p1"].skips > 0:
+                ROOMS.skip(cpu_room.room.code, cpu_room.token, None)
+            else:
+                raise_to = cpu_match_live.high_bid + 1
+                if raise_to > cpu_match_live.players["p1"].cash:
+                    raise AssertionError("computer test player cannot raise")
+                ROOMS.bid(cpu_room.room.code, cpu_room.token, raise_to, None)
+        else:
+            ROOMS.view(ROOMS.get(cpu_room.room.code), cpu_room.token)
+    cpu_match = ROOMS.require_match(ROOMS.get(cpu_room.room.code))
+    cpu_verdict = build_verdict(cpu_match, revealed_players(cpu_match))
+    record_room_result(ROOMS.get(cpu_room.room.code), cpu_verdict)
+    assert list_hall_feats() == cpu_feats_before
 
     rank_a = upsert_google_user("rank-a", "a@example.com", "Alpha", None)
     rank_b = upsert_google_user("rank-b", "b@example.com", "Beta", None)
@@ -387,11 +476,11 @@ def main() -> None:
     restored_kumar = get_user("109674883314103324639")
     restored_yuvraj = get_user("105173996461970908214")
     restored_crowd = get_user("104086855122577467034")
-    assert restored_adi is not None and restored_adi["wins"] == 12 and restored_adi["matches"] == 12
-    assert restored_adi["power_sum"] == 800.4
-    assert restored_adi["both_wins"] == 7
-    assert restored_kumar is not None and restored_kumar["wins"] == 11 and restored_kumar["matches"] == 22
-    assert restored_crowd is not None and restored_crowd["wins"] == 10 and restored_crowd["matches"] == 20
+    assert restored_adi is not None and restored_adi["wins"] == 17 and restored_adi["matches"] == 17
+    assert restored_adi["power_sum"] == 1072.7
+    assert restored_adi["both_wins"] == 11
+    assert restored_kumar is not None and restored_kumar["wins"] == 13 and restored_kumar["matches"] == 30
+    assert restored_crowd is not None and restored_crowd["wins"] == 13 and restored_crowd["matches"] == 27
     assert restored_yuvraj is not None and restored_yuvraj["wins"] == 3 and restored_yuvraj["matches"] == 10
     assert restored_jiv is not None and restored_jiv["losses"] == 5 and restored_jiv["matches"] == 5
     assert not repair_restored_power()

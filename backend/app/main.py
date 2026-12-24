@@ -24,9 +24,11 @@ from app.schemas import (
     AuthResponse,
     BidRequest,
     ChoiceRequest,
+    SkipRequest,
     CreateRoomRequest,
     GhostArmRequest,
     GhostSettingsRequest,
+    HallFeat,
     GoogleAuthRequest,
     HeartbeatRequest,
     JoinRoomRequest,
@@ -41,7 +43,7 @@ from app.schemas import (
     UserProfile,
     VerdictResponse,
 )
-from app.store import connect, hall_persist_status
+from app.store import connect, hall_persist_status, list_hall_feats
 from app.verdict import build_verdict
 
 load_local_env()
@@ -119,6 +121,21 @@ def _public_profile(item: dict) -> UserProfile:
 @app.get("/leaderboard", response_model=list[UserProfile])
 def leaderboard() -> list[UserProfile]:
     return [_public_profile(item) for item in ranked_users()]
+
+
+@app.get("/hall-feats", response_model=list[HallFeat])
+def hall_feats() -> list[HallFeat]:
+    return [
+        HallFeat(
+            featKey=row["feat_key"],
+            champion=row["champion"],
+            heroName=row["hero_name"],
+            paid=int(row["paid"]),
+            power=int(row["power"]),
+            matchId=row["match_id"],
+        )
+        for row in list_hall_feats()
+    ]
 
 
 @app.get("/profiles/{user_id}", response_model=UserProfile)
@@ -267,6 +284,24 @@ def start_room(code: str, payload: TokenRequest) -> RoomState:
 def bid(code: str, payload: BidRequest) -> RoomState:
     try:
         return ROOMS.bid(code, payload.token, payload.amount, payload.player)
+    except GameError as exc:
+        _raise(exc)
+        raise
+
+
+@app.post("/rooms/{code}/skip", response_model=RoomState)
+def skip(code: str, payload: SkipRequest) -> RoomState:
+    try:
+        return ROOMS.skip(code, payload.token, payload.player)
+    except GameError as exc:
+        _raise(exc)
+        raise
+
+
+@app.post("/rooms/{code}/take", response_model=RoomState)
+def take(code: str, payload: SkipRequest) -> RoomState:
+    try:
+        return ROOMS.take(code, payload.token, payload.player)
     except GameError as exc:
         _raise(exc)
         raise

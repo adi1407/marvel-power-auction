@@ -19,6 +19,8 @@ from app.engine import (
     remaining_pack,
     resolve_choice,
     set_next_hero,
+    skip_hero,
+    take_free,
     to_state,
 )
 from app.computer import act_computer
@@ -163,7 +165,6 @@ class RoomStore:
             room.code,
             room.player1.name,
             room.player2.name,
-            sequential_bids=room.mode == "local",
         )
         self._touch(room.player1)
         if room.player2:
@@ -200,15 +201,29 @@ class RoomStore:
                 raise GameError("Choose which champion is bidding")
             return player
         if room.mode == "computer" and viewer.playerId != "p1":
-            raise GameError("The computer locks its own bid", 403)
+            raise GameError("The computer bids on its own turn", 403)
         if player and player != viewer.playerId:
-            raise GameError("You can only lock your own bid", 403)
+            raise GameError("You can only bid on your own turn", 403)
         return viewer.playerId
 
     def bid(self, code: str, token: str, amount: int, player: PlayerId | None) -> RoomState:
         room = self.get(code)
         actor = self.require_player(room, token, player)
         place_bid(self.require_match(room), actor, amount)
+        self._tick(room)
+        return self.view(room, token)
+
+    def skip(self, code: str, token: str, player: PlayerId | None) -> RoomState:
+        room = self.get(code)
+        actor = self.require_player(room, token, player)
+        skip_hero(self.require_match(room), actor)
+        self._tick(room)
+        return self.view(room, token)
+
+    def take(self, code: str, token: str, player: PlayerId | None) -> RoomState:
+        room = self.get(code)
+        actor = self.require_player(room, token, player)
+        take_free(self.require_match(room), actor)
         self._tick(room)
         return self.view(room, token)
 
@@ -290,6 +305,9 @@ class RoomStore:
                 match_state.remainingHeroes = [
                     public_character(hero, reveal=True, reveal_forms=True) for hero in remaining_pack(room.match)
                 ]
+            if not viewer.ghost:
+                for player in match_state.players:
+                    player.unlimitedSkips = False
             status = "complete" if room.match.phase == "complete" else "live"
         return RoomState(
             code=room.code,
@@ -378,6 +396,9 @@ class RoomStore:
         elif room.player2 and room.player2.ghost and room.player2.ghost_toss:
             caller = "p2"
         room.match.ghost_caller = caller
+        room.match.players["p1"].unlimited_skips = bool(room.player1.ghost)
+        if room.player2:
+            room.match.players["p2"].unlimited_skips = bool(room.player2.ghost)
         if room.match.phase == "awaiting_toss" and caller is None:
             decide_toss(room.match, choose_toss(room.match))
 

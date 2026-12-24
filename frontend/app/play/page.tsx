@@ -113,7 +113,7 @@ export default function PlayPage() {
 
       <form onSubmit={startComputer} className="panel mt-5 space-y-5 rounded-3xl p-6">
         <h2 className="display text-3xl text-white">Vs computer</h2>
-        <p className="text-sm text-[#b7aa96]">Unranked practice. The computer bids, drafts, and battles on the same 15-second clock.</p>
+        <p className="text-sm text-[#b7aa96]">Unranked practice. The computer raises, skips, and battles on the same open auction clock.</p>
         <label className="block">
           <span className="text-xs uppercase tracking-[0.24em] text-[#b7aa96]">Your champion name</span>
           <input value={solo} onChange={(event) => setSolo(event.target.value)} maxLength={24} className="field-input mt-2" />

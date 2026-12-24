@@ -54,3 +54,11 @@ def draw_balanced_pack(rng: random.Random | None = None) -> list[Character]:
     fallback.extend(rng.sample(grouped["street"], 2))
     rng.shuffle(fallback)
     return [roll_form(hero, rng) for hero in fallback]
+
+
+def draw_replacement(used_ids: set[str], rng: random.Random | None = None) -> Character | None:
+    rng = rng or random.Random()
+    pool = [hero for hero in load_roster() if hero.id not in used_ids]
+    if not pool:
+        return None
+    return roll_form(rng.choice(pool), rng)

@@ -3,9 +3,11 @@ import { HallStrip } from "@/components/HallStrip";
 
 const RULES = [
   "Each champion starts with $100. Ten heroes from a mixed MCU and comics roster hit the block.",
-  "Heroes appear one at a time. Both players lock a secret bid, or pass. Each bid has 15 seconds. A missed bid counts as a pass.",
-  "Highest bid takes the hero and pays. Equal bids go to a coin toss.",
-  "If both pass, the toss winner may take the hero for free or assign them to the rival.",
+  "Heroes appear one at a time. Champion One opens odd cards and Champion Two opens even cards. The opener has 15 seconds to bid at least $1, or Skip.",
+  "After every raise, the other champion has 5 seconds to bid strictly higher, or Skip. A raise must beat the live high bid and stay within remaining cash.",
+  "If the clock misses after a live high bid, the high bidder takes the hero and pays. If the opener misses or skips, the rival may take that hero for $0 or also Skip.",
+  "If both skip, the hero is discarded and a replacement is drawn so both teams can still reach five.",
+  "Each champion starts with 2 skips. Each hero won in the draft adds 1 skip. Skip after a live high bid drops out, and the high bidder wins at that bid.",
   "A team holds five heroes. Once one roster is full, every remaining card flies to the rival one by one.",
   "When both rosters are full, ratings and forms unseal and the five heroes battle in the order they were claimed.",
   "Each hero’s health equals that hero’s power. Both active fighters strike at once. A hero at 0 falls and stays out.",

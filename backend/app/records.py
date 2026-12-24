@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from app.rooms import Room
 from app.schemas import VerdictResponse
-from app.store import claim_match_record, record_history, record_result
+from app.store import claim_match_record, consider_hall_feat, record_history, record_result
 
 
 def record_room_result(room: Room, verdict: VerdictResponse) -> None:
@@ -52,5 +52,33 @@ def record_room_result(room: Room, verdict: VerdictResponse) -> None:
             ranked,
         )
         recorded_users.add(seat.user_id)
+
+    if room.mode != "computer":
+        slots = [
+            (player, slot)
+            for player in verdict.players
+            for slot in player.team
+        ]
+        if slots:
+            expensive = max(slots, key=lambda item: (item[1].paid, item[1].character.power or 0))
+            consider_hall_feat(
+                "gods",
+                expensive[0].name,
+                expensive[1].character.form or expensive[1].character.name,
+                expensive[1].paid,
+                expensive[1].character.power or 0,
+                match_id,
+            )
+            steals = [item for item in slots if item[1].paid == 0]
+            if steals:
+                steal = max(steals, key=lambda item: (item[1].character.power or 0, -item[1].paid))
+                consider_hall_feat(
+                    "shame",
+                    steal[0].name,
+                    steal[1].character.form or steal[1].character.name,
+                    steal[1].paid,
+                    steal[1].character.power or 0,
+                    match_id,
+                )
 
     room.stats_recorded = True

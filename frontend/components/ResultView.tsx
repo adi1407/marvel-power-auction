@@ -147,6 +147,18 @@ export function ResultView({ matchId }: { matchId: string }) {
     : [];
   const canRematch = Boolean(room?.viewer.isHost || room?.rematchCode);
   const rematchLabel = room?.viewer.isHost ? "Rematch" : room?.rematchCode ? "Join rematch" : "Waiting for rematch";
+  const slots = verdict.players.flatMap((player) => player.team.map((slot) => ({ player, slot })));
+  const biggest = slots.reduce<(typeof slots)[number] | null>(
+    (best, item) => (!best || item.slot.paid > best.slot.paid ? item : best),
+    null,
+  );
+  const steal = slots
+    .filter((item) => item.slot.paid === 0)
+    .reduce<(typeof slots)[number] | null>(
+      (best, item) => (!best || (item.slot.character.power ?? 0) > (best.slot.character.power ?? 0) ? item : best),
+      null,
+    );
+  const closestCash = Math.abs(p1.cash - p2.cash);
 
   return (
     <main className="page-shell">
@@ -171,6 +183,22 @@ export function ResultView({ matchId }: { matchId: string }) {
           Survivors: {survivors.length ? survivors.map((fighter) => `${fighter.name} (${fighter.hp} HP)`).join(", ") : "none"}.
         </p>
       ) : null}
+      <section className="panel mt-6 rounded-3xl p-6">
+        <h2 className="display text-4xl text-white">Match highlights</h2>
+        <div className="gold-line my-4" />
+        <ul className="space-y-3 text-[#e8dcc8]">
+          <li>
+            Biggest bid:{" "}
+            {biggest ? `${biggest.player.name} paid $${biggest.slot.paid} for ${biggest.slot.character.form || biggest.slot.character.name}` : "none"}
+          </li>
+          <li>
+            Cheapest steal: {steal ? `${steal.player.name} claimed ${steal.slot.character.form || steal.slot.character.name} for $0` : "none"}
+          </li>
+          <li>
+            Closest leftover cash: {p1.name} ${p1.cash} · {p2.name} ${p2.cash} · gap ${closestCash}
+          </li>
+        </ul>
+      </section>
       <div className="mt-8 grid gap-4 md:grid-cols-2">
         <RosterColumn player={p1} average={verdict.averages.p1} winner={verdict.winner === "p1"} />
         <RosterColumn player={p2} average={verdict.averages.p2} winner={verdict.winner === "p2"} />

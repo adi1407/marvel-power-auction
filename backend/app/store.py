@@ -79,6 +79,15 @@ def _init(conn: sqlite3.Connection) -> None:
             match_id TEXT PRIMARY KEY,
             created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
         );
+        CREATE TABLE IF NOT EXISTS hall_feats (
+            feat_key TEXT PRIMARY KEY,
+            champion TEXT NOT NULL,
+            hero_name TEXT NOT NULL,
+            paid INTEGER NOT NULL,
+            power INTEGER NOT NULL DEFAULT 0,
+            match_id TEXT NOT NULL,
+            created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+        );
         CREATE TABLE IF NOT EXISTS match_history (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             user_id TEXT NOT NULL,
@@ -137,7 +146,8 @@ def _snapshot() -> dict[str, Any]:
     users = [dict(row) for row in conn.execute("SELECT * FROM users").fetchall()]
     matches = [row[0] for row in conn.execute("SELECT match_id FROM recorded_matches").fetchall()]
     history = [dict(row) for row in conn.execute("SELECT * FROM match_history").fetchall()]
-    return {"users": users, "recorded_matches": matches, "match_history": history}
+    feats = [dict(row) for row in conn.execute("SELECT * FROM hall_feats").fetchall()]
+    return {"users": users, "recorded_matches": matches, "match_history": history, "hall_feats": feats}
 
 
 def _load_snapshot(payload: dict[str, Any]) -> None:
@@ -146,6 +156,7 @@ def _load_snapshot(payload: dict[str, Any]) -> None:
     conn.execute("DELETE FROM sessions")
     conn.execute("DELETE FROM recorded_matches")
     conn.execute("DELETE FROM match_history")
+    conn.execute("DELETE FROM hall_feats")
     conn.execute("DELETE FROM users")
     for user in payload.get("users") or []:
         conn.execute(
@@ -187,6 +198,23 @@ def _load_snapshot(payload: dict[str, Any]) -> None:
                 row.get("average_power"),
                 row.get("mode") or "online",
                 int(row.get("ranked") if row.get("ranked") is not None else 1),
+                row.get("created_at"),
+            ),
+        )
+    for row in payload.get("hall_feats") or []:
+        conn.execute(
+            """
+            INSERT OR REPLACE INTO hall_feats (
+                feat_key, champion, hero_name, paid, power, match_id, created_at
+            ) VALUES (?, ?, ?, ?, ?, ?, ?)
+            """,
+            (
+                row["feat_key"],
+                row["champion"],
+                row["hero_name"],
+                int(row.get("paid") or 0),
+                int(row.get("power") or 0),
+                row["match_id"],
                 row.get("created_at"),
             ),
         )
@@ -341,6 +369,8 @@ def repair_restored_power() -> bool:
     matches = int(row["matches"])
     power_sum = float(row["power_sum"] or 0)
     if matches < RESTORED_ZERO_POWER_MATCHES:
+        return False
+    if power_sum > 0 and (power_sum / matches) >= 50:
         return False
 
     later = matches - RESTORED_ZERO_POWER_MATCHES
@@ -655,6 +685,42 @@ def streak_for(user_id: str) -> tuple[int, str | None]:
     elif last == "draw":
         streak = 0
     return streak, last
+
+
+def list_hall_feats() -> list[dict[str, Any]]:
+    rows = connect().execute("SELECT * FROM hall_feats ORDER BY feat_key").fetchall()
+    return [dict(row) for row in rows]
+
+
+def consider_hall_feat(feat_key: str, champion: str, hero_name: str, paid: int, power: int, match_id: str) -> None:
+    conn = connect()
+    with _LOCK:
+        current = conn.execute("SELECT * FROM hall_feats WHERE feat_key = ?", (feat_key,)).fetchone()
+        better = False
+        if current is None:
+            better = True
+        elif feat_key == "gods":
+            better = paid > int(current["paid"]) or (paid == int(current["paid"]) and power > int(current["power"]))
+        elif feat_key == "shame":
+            better = power > int(current["power"]) or (power == int(current["power"]) and paid < int(current["paid"]))
+        if better:
+            conn.execute(
+                """
+                INSERT INTO hall_feats (feat_key, champion, hero_name, paid, power, match_id)
+                VALUES (?, ?, ?, ?, ?, ?)
+                ON CONFLICT(feat_key) DO UPDATE SET
+                    champion = excluded.champion,
+                    hero_name = excluded.hero_name,
+                    paid = excluded.paid,
+                    power = excluded.power,
+                    match_id = excluded.match_id,
+                    created_at = CURRENT_TIMESTAMP
+                """,
+                (feat_key, champion, hero_name, paid, power, match_id),
+            )
+            conn.commit()
+    if better:
+        persist_hall()
 
 
 def mark_match_recorded(match_id: str) -> None:

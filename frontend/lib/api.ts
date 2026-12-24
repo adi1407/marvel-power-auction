@@ -6,6 +6,7 @@ import type {
   RoomMode,
   RoomState,
   SeatRole,
+  HallFeat,
   UserProfile,
   Verdict,
 } from "./types";
@@ -67,6 +68,10 @@ export function getMe() {
 
 export function getLeaderboard() {
   return request<UserProfile[]>("/leaderboard");
+}
+
+export function getHallFeats() {
+  return request<HallFeat[]>("/hall-feats");
 }
 
 export function getProfile(id: string) {
@@ -141,6 +146,20 @@ export function placeBid(code: string, token: string, amount: number, player?: P
   });
 }
 
+export function skipHero(code: string, token: string, player?: PlayerId) {
+  return request<RoomState>(`/rooms/${code.toUpperCase()}/skip`, {
+    method: "POST",
+    body: JSON.stringify({ token, player }),
+  });
+}
+
+export function takeFree(code: string, token: string, player?: PlayerId) {
+  return request<RoomState>(`/rooms/${code.toUpperCase()}/take`, {
+    method: "POST",
+    body: JSON.stringify({ token, player }),
+  });
+}
+
 export function decideToss(code: string, token: string, winner: PlayerId, player?: PlayerId) {
   return request<RoomState>(`/rooms/${code.toUpperCase()}/toss`, {
     method: "POST",
@@ -178,6 +197,14 @@ export function finishBattle(code: string, token: string) {
 
 export function battleSeenKey(code: string) {
   return `mav-battle-seen-${code.toUpperCase()}`;
+}
+
+export function recapSeenKey(code: string) {
+  return `mav-recap-seen-${code.toUpperCase()}`;
+}
+
+export function walkoutSeenKey(code: string) {
+  return `mav-walkout-seen-${code.toUpperCase()}`;
 }
 
 export function getVerdict(code: string) {

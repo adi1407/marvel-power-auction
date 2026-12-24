@@ -29,7 +29,12 @@ class TokenRequest(BaseModel):
 
 class BidRequest(BaseModel):
     token: str = Field(min_length=8, max_length=64)
-    amount: int = Field(ge=0, le=100)
+    amount: int = Field(ge=1, le=100)
+    player: PlayerId | None = None
+
+
+class SkipRequest(BaseModel):
+    token: str = Field(min_length=8, max_length=64)
     player: PlayerId | None = None
 
 
@@ -102,12 +107,20 @@ class DraftedHero(BaseModel):
     method: str
 
 
+class BidTick(BaseModel):
+    playerId: PlayerId
+    name: str
+    amount: int
+
+
 class PublicPlayer(BaseModel):
     id: PlayerId
     name: str
     cash: int
     team: list[DraftedHero]
     locked: bool
+    skips: int = 2
+    unlimitedSkips: bool = False
 
 
 class RoundReveal(BaseModel):
@@ -175,6 +188,13 @@ class MatchState(BaseModel):
     bidTurn: PlayerId | None = None
     remainingHeroes: list[PublicCharacter] = Field(default_factory=list)
     forfeitWinner: PlayerId | None = None
+    highBid: int = 0
+    highBidder: PlayerId | None = None
+    skipOffer: bool = False
+    bidTicker: list[BidTick] = Field(default_factory=list)
+    skipGained: PlayerId | None = None
+    replacedHero: bool = False
+    minBid: int = 1
 
 
 class SeatView(BaseModel):
@@ -229,6 +249,15 @@ class MatchHistoryItem(BaseModel):
     mode: str
     ranked: bool = True
     playedAt: str
+
+
+class HallFeat(BaseModel):
+    featKey: str
+    champion: str
+    heroName: str
+    paid: int
+    power: int
+    matchId: str
 
 
 class UserProfile(BaseModel):

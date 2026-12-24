@@ -30,6 +30,14 @@ export type PublicPlayer = {
   cash: number;
   team: DraftedHero[];
   locked: boolean;
+  skips?: number;
+  unlimitedSkips?: boolean;
+};
+
+export type BidTick = {
+  playerId: PlayerId;
+  name: string;
+  amount: number;
 };
 
 export type RoundReveal = {
@@ -97,6 +105,13 @@ export type MatchState = {
   bidTurn?: PlayerId | null;
   remainingHeroes?: Character[];
   forfeitWinner?: PlayerId | null;
+  highBid?: number;
+  highBidder?: PlayerId | null;
+  skipOffer?: boolean;
+  bidTicker?: BidTick[];
+  skipGained?: PlayerId | null;
+  replacedHero?: boolean;
+  minBid?: number;
 };
 
 export type SeatView = {
@@ -167,6 +182,15 @@ export type MatchHistoryItem = {
   mode: string;
   ranked: boolean;
   playedAt: string;
+};
+
+export type HallFeat = {
+  featKey: string;
+  champion: string;
+  heroName: string;
+  paid: number;
+  power: number;
+  matchId: string;
 };
 
 export type UserProfile = {

@@ -23,11 +23,12 @@ export function MarvelCard({
   showForm = false,
 }: Props) {
   const mini = variant === "mini";
-  const tierClass = showRating && hero.tier ? `tier-${hero.tier}` : "tier-hidden";
+  const revealed = Boolean(showRating && hero.tier);
+  const tierClass = revealed ? `tier-${hero.tier}` : "tier-hidden";
   const formLabel = showForm && hero.form ? hero.form : "Form sealed";
 
   return (
-    <article className={`marvel-card ${tierClass} ${mini ? "marvel-card-mini" : "marvel-card-full"}`}>
+    <article className={`marvel-card ${tierClass} ${revealed ? "is-revealed" : "is-sealed"} ${mini ? "marvel-card-mini" : "marvel-card-full"}`}>
       <div className="marvel-card-foil" />
       <div className="marvel-card-inner">
         <header className="marvel-card-head">

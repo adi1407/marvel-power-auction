@@ -5,7 +5,7 @@ import time
 import uuid
 from dataclasses import dataclass, field
 
-from app.pack import PACK_SIZE, draw_balanced_pack
+from app.pack import PACK_SIZE, draw_balanced_pack, draw_replacement
 from app.roster import Character
 from app.schemas import (
     ChoiceAction,
@@ -15,11 +15,14 @@ from app.schemas import (
     PublicCharacter,
     PublicPlayer,
     RoundReveal,
+    BidTick,
 )
 
 STARTING_CASH = 100
 TEAM_CAP = 5
 BID_SECONDS = 15
+RAISE_SECONDS = 5
+STARTING_SKIPS = 2
 PLAYERS: tuple[PlayerId, PlayerId] = ("p1", "p2")
 
 
@@ -43,6 +46,8 @@ class Player:
     name: str
     cash: int = STARTING_CASH
     team: list[OwnedHero] = field(default_factory=list)
+    skips: int = STARTING_SKIPS
+    unlimited_skips: bool = False
 
 
 @dataclass
@@ -63,6 +68,12 @@ class Match:
     bid_turn: PlayerId | None = None
     sequential_bids: bool = False
     forfeit_winner: PlayerId | None = None
+    high_bid: int = 0
+    high_bidder: PlayerId | None = None
+    skip_offer: bool = False
+    bid_ticker: list[dict[str, str | int]] = field(default_factory=list)
+    skip_gained: PlayerId | None = None
+    replaced_hero: bool = False
 
 
 def other(player: PlayerId) -> PlayerId:
@@ -124,13 +135,22 @@ def bid_seconds_left(match: Match) -> int | None:
     return max(0, int(match.bid_deadline - time.time() + 0.999))
 
 
-def open_bid_clock(match: Match, turn: PlayerId | None = None) -> None:
+def opener_for(match: Match) -> PlayerId:
+    return "p1" if match.index % 2 == 0 else "p2"
+
+
+def can_skip(player: Player) -> bool:
+    return player.unlimited_skips or player.skips > 0
+
+
+def open_bid_clock(match: Match, turn: PlayerId | None = None, seconds: int | None = None) -> None:
     if match.phase != "bidding":
         match.bid_deadline = None
         match.bid_turn = None
         return
-    match.bid_turn = turn if match.sequential_bids else None
-    match.bid_deadline = time.time() + BID_SECONDS
+    match.bid_turn = turn or opener_for(match)
+    window = seconds if seconds is not None else (RAISE_SECONDS if match.high_bidder else BID_SECONDS)
+    match.bid_deadline = time.time() + window
 
 
 def remaining_pack(match: Match) -> list[Character]:
@@ -167,17 +187,12 @@ def expire_bids(match: Match) -> Match:
         return match
     if time.time() < match.bid_deadline:
         return match
-    if match.sequential_bids:
-        turn = match.bid_turn or "p1"
-        if match.bids[turn] is None:
-            place_bid(match, turn, 0)
-        return match
-    for pid in PLAYERS:
-        if match.bids[pid] is None:
-            place_bid(match, pid, 0)
-            if match.phase != "bidding":
-                break
-    return match
+    turn = match.bid_turn or opener_for(match)
+    if match.skip_offer:
+        return skip_hero(match, turn, consume=False)
+    if match.high_bidder is None:
+        return skip_hero(match, turn, consume=False)
+    return _sell_high_bid(match)
 
 
 def forfeit_match(match: Match, winner: PlayerId) -> Match:
@@ -210,7 +225,9 @@ def public_players(match: Match, reveal: bool = False, reveal_forms: bool | None
                 name=player.name,
                 cash=player.cash,
                 team=[public_draft(slot, reveal, reveal_forms) for slot in player.team],
-                locked=match.bids[pid] is not None and match.phase == "bidding",
+                locked=match.high_bidder == pid and match.phase == "bidding",
+                skips=player.skips,
+                unlimitedSkips=player.unlimited_skips,
             )
         )
     return result
@@ -261,6 +278,16 @@ def to_state(match: Match, reveal: bool | None = None, reveal_forms: bool | None
         bidSecondsLeft=bid_seconds_left(match),
         bidTurn=match.bid_turn,
         forfeitWinner=match.forfeit_winner,
+        highBid=match.high_bid,
+        highBidder=match.high_bidder,
+        skipOffer=match.skip_offer,
+        bidTicker=[
+            BidTick(playerId=str(item["playerId"]), name=str(item["name"]), amount=int(item["amount"]))  # type: ignore[arg-type]
+            for item in match.bid_ticker[-3:]
+        ],
+        skipGained=match.skip_gained,
+        replacedHero=match.replaced_hero,
+        minBid=(match.high_bid + 1) if match.high_bidder else 1,
     )
 
 
@@ -287,7 +314,8 @@ def _sync_phase(match: Match) -> None:
         match.bid_turn = None
     else:
         match.phase = "bidding"
-        open_bid_clock(match, "p1" if match.sequential_bids else None)
+        _reset_auction(match)
+        open_bid_clock(match, opener_for(match), BID_SECONDS)
 
 
 def _award(match: Match, winner: PlayerId, hero: Character, paid: int, method: str) -> None:
@@ -298,6 +326,19 @@ def _award(match: Match, winner: PlayerId, hero: Character, paid: int, method: s
         raise GameError("Winner cannot afford the winning bid")
     player.cash -= paid
     player.team.append(OwnedHero(hero=hero, paid=paid, method=method))
+    if not player.unlimited_skips:
+        player.skips += 1
+    match.skip_gained = winner
+
+
+def _reset_auction(match: Match) -> None:
+    match.bids = {"p1": None, "p2": None}
+    match.high_bid = 0
+    match.high_bidder = None
+    match.skip_offer = False
+    match.bid_ticker = []
+    match.replaced_hero = False
+    match.skip_gained = None
 
 
 def _hold_reveal(match: Match) -> None:
@@ -306,7 +347,39 @@ def _hold_reveal(match: Match) -> None:
     match.toss_reason = None
     match.bid_deadline = None
     match.bid_turn = None
+    match.high_bid = 0
+    match.high_bidder = None
+    match.skip_offer = False
     match.phase = "reveal"
+
+
+def _sell_high_bid(match: Match) -> Match:
+    if match.high_bidder is None:
+        raise GameError("No high bid is live")
+    hero = match.pack[match.index]
+    winner = match.high_bidder
+    paid = match.high_bid
+    _award(match, winner, hero, paid, "high_bid")
+    match.last_round = RoundReveal(
+        hero=public_character(hero, reveal=True),
+        bids={"p1": match.high_bid if winner == "p1" else 0, "p2": match.high_bid if winner == "p2" else 0},
+        winner=winner,
+        method="high_bid",
+        paid=paid,
+        assignedTo=winner,
+    )
+    _hold_reveal(match)
+    return match
+
+
+def _replace_current_hero(match: Match) -> bool:
+    used = {hero.id for hero in match.pack}
+    replacement = draw_replacement(used, match.rng)
+    if replacement is None:
+        return False
+    match.pack[match.index] = replacement
+    match.replaced_hero = True
+    return True
 
 
 def continue_round(match: Match) -> Match:
@@ -325,75 +398,91 @@ def place_bid(match: Match, player: PlayerId, amount: int) -> Match:
         raise GameError("Unknown player")
     if roster_full(match, "p1") or roster_full(match, "p2"):
         raise GameError("A roster is already full. Assign the remaining heroes by hand.")
+    if match.skip_offer:
+        raise GameError("This hero is waiting on a take or a skip")
+    if match.bid_turn and player != match.bid_turn:
+        raise GameError("Wait for your turn to raise")
     cash = match.players[player].cash
-    if amount < 0 or amount > 100:
-        raise GameError("Bid must be between $0 and $100")
+    minimum = (match.high_bid + 1) if match.high_bidder else 1
+    if amount < minimum or amount > 100:
+        raise GameError(f"Raise at least ${minimum}")
     if amount > cash:
         raise GameError(f"{match.players[player].name} only has ${cash} left")
-    if match.bids[player] is not None:
-        raise GameError("Bid already locked for this player")
 
     match.bids[player] = amount
-    if match.bids["p1"] is None or match.bids["p2"] is None:
-        if match.sequential_bids:
-            waiting = "p2" if match.bids["p1"] is not None else "p1"
-            open_bid_clock(match, waiting)
-        return match
+    match.high_bid = amount
+    match.high_bidder = player
+    match.bid_ticker.append({"playerId": player, "name": match.players[player].name, "amount": amount})
+    match.bid_ticker = match.bid_ticker[-3:]
+    open_bid_clock(match, other(player), RAISE_SECONDS)
+    return match
 
+
+def skip_hero(match: Match, player: PlayerId, consume: bool = True) -> Match:
+    if match.phase != "bidding":
+        raise GameError("This round is not accepting skips")
+    if player not in PLAYERS:
+        raise GameError("Unknown player")
+    if match.bid_turn and player != match.bid_turn:
+        raise GameError("Wait for your turn to skip")
+    actor = match.players[player]
+    if consume:
+        if not can_skip(actor):
+            raise GameError("No skips left")
+        if not actor.unlimited_skips:
+            actor.skips -= 1
+
+    if match.high_bidder is not None:
+        return _sell_high_bid(match)
+
+    if match.skip_offer:
+        return _discard_and_replace(match)
+
+    match.skip_offer = True
+    open_bid_clock(match, other(player), BID_SECONDS)
+    return match
+
+
+def take_free(match: Match, player: PlayerId) -> Match:
+    if match.phase != "bidding" or not match.skip_offer:
+        raise GameError("No skipped hero is waiting to be taken")
+    if match.bid_turn and player != match.bid_turn:
+        raise GameError("Wait for your turn to take this hero")
+    if match.high_bidder is not None:
+        raise GameError("This hero already has a live bid")
     hero = match.pack[match.index]
-    bid1 = match.bids["p1"]
-    bid2 = match.bids["p2"]
-    assert bid1 is not None and bid2 is not None
-
-    if bid1 == 0 and bid2 == 0:
-        if match.ghost_caller:
-            _open_toss(match, hero, "both_pass", {"p1": 0, "p2": 0}, 0)
-            return match
-        toss = choose_toss(match)
-        match.toss_winner = toss
-        match.toss_reason = "both_pass"
-        match.bid_deadline = None
-        match.bid_turn = None
-        match.phase = "awaiting_choice"
-        match.last_round = RoundReveal(
-            hero=public_character(hero, reveal=True),
-            bids={"p1": 0, "p2": 0},
-            winner=None,
-            method="both_pass",
-            paid=0,
-            tossWinner=toss,
-        )
-        return match
-
-    if bid1 > bid2:
-        winner: PlayerId = "p1"
-        paid = bid1
-        method = "high_bid"
-        toss_winner = None
-    elif bid2 > bid1:
-        winner = "p2"
-        paid = bid2
-        method = "high_bid"
-        toss_winner = None
-    else:
-        if match.ghost_caller:
-            _open_toss(match, hero, "tie_toss", {"p1": bid1, "p2": bid2}, bid1)
-            return match
-        winner = choose_toss(match)
-        paid = bid1
-        method = "tie_toss"
-        toss_winner = winner
-
-    _award(match, winner, hero, paid, method)
+    _award(match, player, hero, 0, "skip_take")
     match.last_round = RoundReveal(
         hero=public_character(hero, reveal=True),
-        bids={"p1": bid1, "p2": bid2},
-        winner=winner,
-        method=method,
-        paid=paid,
-        tossWinner=toss_winner,
-        assignedTo=winner,
+        bids={"p1": 0, "p2": 0},
+        winner=player,
+        method="skip_take",
+        paid=0,
+        assignedTo=player,
     )
+    _hold_reveal(match)
+    return match
+
+
+def _discard_and_replace(match: Match) -> Match:
+    hero = match.pack[match.index]
+    discarded = RoundReveal(
+        hero=public_character(hero, reveal=True),
+        bids={"p1": 0, "p2": 0},
+        winner=None,
+        method="discarded",
+        paid=0,
+    )
+    if _replace_current_hero(match):
+        match.last_round = discarded
+        match.skip_offer = False
+        match.high_bid = 0
+        match.high_bidder = None
+        match.bid_ticker = []
+        match.bids = {"p1": None, "p2": None}
+        open_bid_clock(match, opener_for(match), BID_SECONDS)
+        return match
+    match.last_round = discarded
     _hold_reveal(match)
     return match
 
@@ -491,7 +580,7 @@ def new_match(match_id: str, player1: str, player2: str, sequential_bids: bool =
         pack=draw_balanced_pack(),
         sequential_bids=sequential_bids,
     )
-    open_bid_clock(match, "p1" if sequential_bids else None)
+    open_bid_clock(match, opener_for(match), BID_SECONDS)
     return match
 
 
