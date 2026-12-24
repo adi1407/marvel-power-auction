@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
+import { StatusPanel } from "@/components/StatusPanel";
 import { getLeaderboard } from "@/lib/api";
 import { readUser } from "@/lib/auth";
 import type { UserProfile } from "@/lib/types";
@@ -23,7 +24,17 @@ export default function LeaderboardPage() {
       <p className="text-xs uppercase tracking-[0.32em] text-[#f0c14b]">Hall standings</p>
       <h1 className="display mt-2 text-5xl text-white md:text-7xl">Leaderboard</h1>
       <p className="mt-3 max-w-2xl text-[#d8cbb6]">Ranked by battle wins, then both wins, then average selected power.</p>
-      {error ? <p className="mt-6 text-[#ff7a73]">{error}</p> : null}
+      {error ? (
+        <section className="panel mt-6 rounded-3xl p-6">
+          <p className="text-[#ff7a73]">{error}</p>
+        </section>
+      ) : null}
+      {!rows && !error ? (
+        <div className="mt-8 grid place-items-center">
+          <StatusPanel message="Reading the standings..." />
+        </div>
+      ) : null}
+      {rows ? (
       <section className="panel mt-8 overflow-x-auto rounded-3xl p-4 md:p-6">
         <table className="rank-table">
           <thead>
@@ -35,6 +46,8 @@ export default function LeaderboardPage() {
               <th>Avg power</th>
               <th>Losses</th>
               <th>Draws</th>
+              <th>Matches</th>
+              <th>Streak</th>
               <th>Win rate</th>
             </tr>
           </thead>
@@ -58,6 +71,8 @@ export default function LeaderboardPage() {
                 <td>{row.averagePower ?? "—"}</td>
                 <td>{row.losses}</td>
                 <td>{row.draws}</td>
+                <td>{row.matches}</td>
+                <td>{row.streak ? `${row.streak > 0 ? "W" : "L"}${Math.abs(row.streak)}` : "—"}</td>
                 <td>{row.winRate}%</td>
               </tr>
             ))}
@@ -71,8 +86,8 @@ export default function LeaderboardPage() {
             </Link>
           </div>
         ) : null}
-        {!rows && !error ? <p className="mt-4 text-[#f0c14b]">Reading the standings...</p> : null}
       </section>
+      ) : null}
     </main>
   );
 }

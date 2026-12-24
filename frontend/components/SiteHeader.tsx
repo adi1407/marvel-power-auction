@@ -76,7 +76,7 @@ export function SiteHeader() {
               <span className="min-w-0">
                 <span className="block truncate text-sm text-white">{user.name}</span>
                 <span className="block text-[10px] uppercase tracking-[0.16em] text-[#b7aa96]">
-                  {user.rank ? `Rank ${user.rank}` : "Unranked"} · {user.wins} wins
+                  {user.rank ? `Rank ${user.rank}` : "Unranked"} · {user.wins} wins · {user.matches} played
                 </span>
               </span>
             </Link>

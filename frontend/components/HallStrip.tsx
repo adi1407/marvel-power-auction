@@ -2,7 +2,8 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { readUser } from "@/lib/auth";
+import { getMe } from "@/lib/api";
+import { readSession, readUser, saveAuth } from "@/lib/auth";
 import type { UserProfile } from "@/lib/types";
 
 export function HallStrip() {
@@ -11,6 +12,14 @@ export function HallStrip() {
   useEffect(() => {
     function sync() {
       setUser(readUser());
+      const token = readSession();
+      if (!token) return;
+      void getMe()
+        .then((profile) => {
+          saveAuth(token, profile, false);
+          setUser(profile);
+        })
+        .catch(() => undefined);
     }
     sync();
     window.addEventListener("mav-auth", sync);
@@ -32,7 +41,7 @@ export function HallStrip() {
           <p className="text-xs uppercase tracking-[0.28em] text-[#f0c14b]">Champion hall</p>
           <h2 className="display mt-1 truncate text-3xl text-white">{user.name}</h2>
           <p className="text-sm text-[#b7aa96]">
-            {user.rank ? `Rank ${user.rank}` : "Unranked"} · {user.wins} wins · {user.bothWins ?? 0} both wins · {user.averagePower ?? "—"} avg power
+            {user.rank ? `Rank ${user.rank}` : "Unranked"} · {user.matches} matches · {user.wins} wins · {user.bothWins ?? 0} both wins · {user.averagePower ?? "—"} avg · {user.winRate}%
           </p>
         </div>
       </div>
