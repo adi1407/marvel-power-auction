@@ -1,29 +1,55 @@
 {
   "users": [
     {
-      "id": "104175541125715010585",
-      "email": "aditiya236choudhary@gmail.com",
-      "name": "Aditya Choudhary",
-      "picture": "https://lh3.googleusercontent.com/a/ACg8ocLQLHyPwgi3PlNih0l3O-RaeIH0hRfKk-lZ5YubUDYfQcz2ZxSJ=s96-c",
-      "matches": 9,
-      "wins": 9,
-      "losses": 0,
-      "draws": 0,
-      "both_wins": 4,
-      "power_sum": 587.25,
-      "username_set": 1
-    },
-    {
       "id": "109674883314103324639",
       "email": "jivanshu-kumar@hall.local",
       "name": "Jivanshu Kumar",
       "picture": "https://lh3.googleusercontent.com/a/ACg8ocK4m0Ly1_ZgmbcqpexWFWXqJfJ-4Sg9L5geE4VdqiA1YUoSwsOw=s96-c",
+      "matches": 21,
+      "wins": 11,
+      "losses": 10,
+      "draws": 0,
+      "both_wins": 11,
+      "power_sum": 1165.5,
+      "username_set": 1
+    },
+    {
+      "id": "104086855122577467034",
+      "email": "crowd-gamer@hall.local",
+      "name": "Crowd Gamer",
+      "picture": "https://lh3.googleusercontent.com/a/ACg8ocINJKTNvwQ9vBdkBt5-EXC6j2Gh9RplT20dd6k-sJvYTXy0VA=s96-c",
+      "matches": 20,
+      "wins": 10,
+      "losses": 10,
+      "draws": 0,
+      "both_wins": 10,
+      "power_sum": 1104,
+      "username_set": 1
+    },
+    {
+      "id": "104175541125715010585",
+      "email": "aditiya236choudhary@gmail.com",
+      "name": "Aditya Choudhary",
+      "picture": "https://lh3.googleusercontent.com/a/ACg8ocLQLHyPwgi3PlNih0l3O-RaeIH0hRfKk-lZ5YubUDYfQcz2ZxSJ=s96-c",
+      "matches": 11,
+      "wins": 11,
+      "losses": 0,
+      "draws": 0,
+      "both_wins": 6,
+      "power_sum": 729.3,
+      "username_set": 1
+    },
+    {
+      "id": "100031707410132841134",
+      "email": "marvel-ka-baap@hall.local",
+      "name": "marvel ka baap",
+      "picture": "https://lh3.googleusercontent.com/a/ACg8ocKgLMh91keX5IdA_4lJcIUzAO5xNX9i4g6I7ya5_AGVoK-YlA=s96-c",
       "matches": 10,
       "wins": 5,
       "losses": 5,
       "draws": 0,
       "both_wins": 5,
-      "power_sum": 548,
+      "power_sum": 555,
       "username_set": 1
     },
     {
@@ -37,6 +63,19 @@
       "draws": 0,
       "both_wins": 2,
       "power_sum": 522,
+      "username_set": 1
+    },
+    {
+      "id": "100682432264464238901",
+      "email": "raju-jha@hall.local",
+      "name": "Raju Jha",
+      "picture": "https://lh3.googleusercontent.com/a/ACg8ocJJFSiifxBYqtGBesmGPRr1be-arpC6pcTQDHWuPWMHnD-2Ow=s96-c",
+      "matches": 2,
+      "wins": 0,
+      "losses": 2,
+      "draws": 0,
+      "both_wins": 0,
+      "power_sum": 91.4,
       "username_set": 1
     },
     {
