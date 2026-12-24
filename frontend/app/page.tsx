@@ -3,7 +3,7 @@ import { HallStrip } from "@/components/HallStrip";
 
 const RULES = [
   "Each champion starts with $100. Ten heroes from a mixed MCU and comics roster hit the block.",
-  "Heroes appear one at a time. Both players lock a secret bid, or pass.",
+  "Heroes appear one at a time. Both players lock a secret bid, or pass. Each bid has 15 seconds. A missed bid counts as a pass.",
   "Highest bid takes the hero and pays. Equal bids go to a coin toss.",
   "If both pass, the toss winner may take the hero for free or assign them to the rival.",
   "A team holds five heroes. Once one roster is full, every remaining card flies to the rival one by one.",
@@ -13,12 +13,13 @@ const RULES = [
   "The battle winner takes the match. A both win is recorded when that champion also drafted the higher average power.",
   "Hall rank uses battle wins, then both wins, then average selected power.",
   "Card ratings and hidden forms stay sealed until the battle. Study the hero, then bid.",
-  "Play on one device, or share a room code. Two champions draft, and three spectators can watch.",
+  "If a champion leaves or stays disconnected, the remaining champion wins the match.",
+  "Play on one device, face the computer, or share a room code. Two champions draft, and three spectators can watch.",
 ];
 
 export default function Home() {
   return (
-    <main className="page-shell md:px-8">
+    <main className="page-shell">
       <HallStrip />
       <p className="hall-kicker text-xs uppercase tracking-[0.42em] text-[#f0c14b]">Two-player draft arena</p>
       <h1 className="display mt-3 text-6xl leading-none text-white md:text-8xl">

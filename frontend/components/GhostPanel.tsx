@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { armGhost, getRoom, readSeat, updateGhost } from "@/lib/api";
+import { armGhost, chooseNextHero, getRoom, readSeat, updateGhost } from "@/lib/api";
+import type { Character } from "@/lib/types";
 import { readUser } from "@/lib/auth";
 import { notifyGhostChanged, readGhostPrefs, saveGhostPrefs } from "@/lib/ghost";
 
@@ -20,6 +21,8 @@ export function GhostPanel() {
   const [roomCode, setRoomCode] = useState<string | null>(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [remaining, setRemaining] = useState<Character[]>([]);
+  const [nextHero, setNextHero] = useState("");
 
   useEffect(() => {
     function syncUser() {
@@ -47,7 +50,10 @@ export function GhostPanel() {
       const token = readSeat(code);
       if (!token) return;
       void getRoom(code, token)
-        .then((room) => setArmed(Boolean(room.viewer.ghost)))
+        .then((room) => {
+          setArmed(Boolean(room.viewer.ghost));
+          setRemaining(room.match?.remainingHeroes ?? []);
+        })
         .catch(() => undefined);
     }
     syncRoom();
@@ -128,6 +134,37 @@ export function GhostPanel() {
         >
           {armed ? "Hide features" : "Unhide features"}
         </button>
+      ) : null}
+      {roomCode && remaining.length ? (
+        <div className="mt-3 grid gap-2">
+          <label className="text-xs uppercase tracking-[0.16em] text-[#b7aa96]">Next hero</label>
+          <select value={nextHero} onChange={(event) => setNextHero(event.target.value)} className="field-input">
+            <option value="">Keep the current order</option>
+            {remaining.map((hero) => (
+              <option key={hero.id} value={hero.id}>
+                {hero.name}
+                {hero.power != null ? ` · ${hero.power}` : ""}
+              </option>
+            ))}
+          </select>
+          <button
+            type="button"
+            disabled={busy || !nextHero}
+            onClick={() => {
+              const code = liveRoomCode();
+              const token = code ? readSeat(code) : null;
+              if (!code || !token || !nextHero) return;
+              setBusy(true);
+              void chooseNextHero(code, token, nextHero)
+                .then(() => notifyGhostChanged())
+                .catch((err) => setError(err instanceof Error ? err.message : "Could not set the next hero"))
+                .finally(() => setBusy(false));
+            }}
+            className="btn-ghost w-full rounded-full py-2 text-xs uppercase tracking-[0.16em]"
+          >
+            Set next hero
+          </button>
+        </div>
       ) : null}
       {error ? <p className="mt-2 text-xs text-[#ff7a73]">{error}</p> : null}
     </aside>

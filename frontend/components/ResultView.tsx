@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { MarvelCard } from "@/components/MarvelCard";
+import { StatusScreen } from "@/components/StatusPanel";
 import { battleSeenKey, getRoom, getVerdict, joinRoom, rematchRoom, saveSeat, readSeat } from "@/lib/api";
 import type { PublicPlayer, RoomState, Verdict } from "@/lib/types";
 
@@ -114,17 +115,27 @@ export function ResultView({ matchId }: { matchId: string }) {
 
   if (error && !verdict) {
     return (
-      <main className="page-shell max-w-xl">
-        <p className="text-[#ff7a73]">{error}</p>
-        <Link href="/play" className="mt-4 inline-block text-[#f0c14b]">
-          Create a new room
-        </Link>
+      <main className="page-shell">
+        <section className="panel rounded-3xl p-6">
+          <p className="text-xs uppercase tracking-[0.32em] text-[#f0c14b]">Final verdict</p>
+          <h1 className="display mt-2 text-5xl text-white">Match closed</h1>
+          <p className="mt-4 text-[#ff7a73]">{error}</p>
+          <p className="mt-3 text-[#d8cbb6]">Unranked computer practice does not change the hall.</p>
+          <div className="mt-6 flex flex-wrap gap-3">
+            <Link href="/play" className="btn-primary rounded-full px-6 py-3 uppercase tracking-[0.16em]">
+              Create a new room
+            </Link>
+            <Link href="/" className="btn-ghost rounded-full px-6 py-3 uppercase tracking-[0.16em]">
+              Return to hall
+            </Link>
+          </div>
+        </section>
       </main>
     );
   }
 
   if (!verdict) {
-    return <main className="grid flex-1 place-items-center text-[#f0c14b]">The hall is reading the field...</main>;
+    return <StatusScreen message="The hall is reading the field..." />;
   }
 
   const p1 = verdict.players.find((player) => player.id === "p1")!;

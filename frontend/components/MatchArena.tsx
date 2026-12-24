@@ -8,6 +8,7 @@ import { BattleArena } from "@/components/BattleArena";
 import { CoinFlip } from "@/components/CoinFlip";
 import { MarvelCard } from "@/components/MarvelCard";
 import { ShareRoom } from "@/components/ShareRoom";
+import { StatusScreen } from "@/components/StatusPanel";
 import {
   battleSeenKey,
   continueRound,
@@ -15,9 +16,11 @@ import {
   fillRemaining,
   finishBattle,
   getRoom,
+  leaveRoom,
   placeBid,
   readSeat,
   resolveChoice,
+  seatRival,
   startRoom,
 } from "@/lib/api";
 import { ratingsHideKey } from "@/lib/ghost";
@@ -128,6 +131,8 @@ export function MatchArena({ roomCode }: { roomCode: string }) {
   const [roundKey, setRoundKey] = useState("");
   const [ratingsHidden, setRatingsHidden] = useState(false);
   const [battleSeen, setBattleSeen] = useState(false);
+  const [rivalName, setRivalName] = useState("Challenger");
+  const [secondsLeft, setSecondsLeft] = useState<number | null>(null);
   const stageRef = useRef(stage);
   const advancingRef = useRef(false);
   const assignRef = useRef<() => Promise<void>>(async () => undefined);
@@ -156,7 +161,7 @@ export function MatchArena({ roomCode }: { roomCode: string }) {
     } else if (match.phase === "complete") {
       setStage("reveal");
     } else {
-      setActive(room?.mode === "online" && viewer?.playerId ? viewer.playerId : "p1");
+      setActive(room?.mode !== "local" && viewer?.playerId ? viewer.playerId : "p1");
       setStage("slam");
     }
   }
@@ -182,12 +187,12 @@ export function MatchArena({ roomCode }: { roomCode: string }) {
         if (cancelled) return;
         setRoom(next);
         const watchingBattle = Boolean(next.match?.battle) && sessionStorage.getItem(battleSeenKey(roomCode)) !== "1";
+        setSecondsLeft(next.match?.bidSecondsLeft ?? null);
         if (
           next.status === "complete" &&
           !watchingBattle &&
-          stageRef.current !== "claim" &&
-          stageRef.current !== "reveal" &&
-          stageRef.current !== "toss"
+          (Boolean(next.match?.forfeitWinner) ||
+            (stageRef.current !== "claim" && stageRef.current !== "reveal" && stageRef.current !== "toss"))
         ) {
           router.replace(`/room/${roomCode}/result`);
         }
@@ -210,6 +215,14 @@ export function MatchArena({ roomCode }: { roomCode: string }) {
       window.removeEventListener("mav-ghost", onGhost);
     };
   }, [token, roomCode, router]);
+
+  useEffect(() => {
+    if (secondsLeft === null) return;
+    const timer = window.setInterval(() => {
+      setSecondsLeft((value) => (value === null ? null : Math.max(0, value - 1)));
+    }, 1000);
+    return () => window.clearInterval(timer);
+  }, [secondsLeft === null, match?.roundIndex, match?.phase]);
 
   useEffect(() => {
     if (stage !== "slam") return;
@@ -245,7 +258,7 @@ export function MatchArena({ roomCode }: { roomCode: string }) {
       const liveMatch = matchRef.current;
       const liveRoom = roomRef.current;
       if (!liveMatch || liveMatch.phase !== "bidding" || !liveRoom) return;
-      if (liveRoom.mode === "online") {
+      if (liveRoom.mode === "online" || liveRoom.mode === "computer") {
         const seat = viewerIdRef.current;
         const mine = seat ? playerById(liveMatch, seat) : null;
         setActive(seat ?? "p1");
@@ -253,7 +266,8 @@ export function MatchArena({ roomCode }: { roomCode: string }) {
         setStage(mine?.locked ? "wait" : "bid");
         return;
       }
-      setActive("p1");
+      if (liveMatch.bidTurn) setActive(liveMatch.bidTurn);
+      else setActive("p1");
       setAmount(Math.min(10, playerById(liveMatch, "p1").cash));
       setStage("bid");
     }, reduceMotion ? 180 : 650);
@@ -284,7 +298,7 @@ export function MatchArena({ roomCode }: { roomCode: string }) {
     try {
       const next = await placeBid(roomCode, token, bidAmount, room?.mode === "local" ? active : undefined);
       setRoom(next);
-      if (room?.mode === "local" && active === "p1" && next.match?.phase === "bidding") {
+      if (room?.mode === "local" && (next.match?.bidTurn === "p2" || active === "p1") && next.match?.phase === "bidding") {
         setStage("handoff");
         setActive("p2");
       } else if (next.match?.phase === "bidding") {
@@ -302,7 +316,12 @@ export function MatchArena({ roomCode }: { roomCode: string }) {
     setBusy(true);
     setError("");
     try {
-      const next = await decideToss(roomCode, token, winner, room?.mode === "local" ? match.ghostCaller ?? undefined : undefined);
+      const next = await decideToss(
+        roomCode,
+        token,
+        winner,
+        room?.mode === "local" ? match.ghostCaller ?? viewer?.playerId ?? undefined : undefined,
+      );
       setRoom(next);
       if (next.match?.phase === "awaiting_choice" || next.match?.lastRound?.method === "tie_toss") {
         setStage("toss");
@@ -364,7 +383,7 @@ export function MatchArena({ roomCode }: { roomCode: string }) {
     try {
       const next = await continueRound(roomCode, token);
       setRoom(next);
-      if (next.status === "complete" && sessionStorage.getItem(battleSeenKey(roomCode)) === "1") {
+      if (next.status === "complete" && (next.match?.forfeitWinner || sessionStorage.getItem(battleSeenKey(roomCode)) === "1")) {
         router.replace(`/room/${roomCode}/result`);
       }
     } catch (err) {
@@ -409,6 +428,34 @@ export function MatchArena({ roomCode }: { roomCode: string }) {
     return () => window.clearTimeout(timer);
   }, [stage, match?.roundIndex, match?.lastRound?.hero.id, spectator, reduceMotion]);
 
+  async function leaveMatch() {
+    if (!token) return;
+    setBusy(true);
+    try {
+      const next = await leaveRoom(roomCode, token);
+      setRoom(next);
+      if (next.status === "complete") router.replace(`/room/${roomCode}/result`);
+      else router.replace("/play");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not leave the hall");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function addRival() {
+    if (!token) return;
+    setBusy(true);
+    setError("");
+    try {
+      setRoom(await seatRival(roomCode, token, rivalName));
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not seat that rival");
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function beginDraft() {
     if (!token) return;
     setBusy(true);
@@ -423,28 +470,30 @@ export function MatchArena({ roomCode }: { roomCode: string }) {
   }
 
   if (!isClient || !token) {
-    return <main className="grid flex-1 place-items-center text-[#f0c14b]">Checking your seat...</main>;
+    return <StatusScreen message="Checking your seat..." />;
   }
 
   if (error && !room) {
     return (
-      <main className="mx-auto max-w-xl px-5 py-16">
-        <p className="text-[#ff7a73]">{error}</p>
-        <Link href="/play" className="mt-4 inline-block text-[#f0c14b]">
-          Start a new draft
-        </Link>
+      <main className="page-shell">
+        <section className="panel rounded-3xl p-6">
+          <p className="text-[#ff7a73]">{error}</p>
+          <Link href="/play" className="btn-ghost mt-4 inline-flex rounded-full px-5 py-2 uppercase tracking-[0.16em]">
+            Start a new draft
+          </Link>
+        </section>
       </main>
     );
   }
 
   if (!room) {
-    return <main className="grid flex-1 place-items-center text-[#f0c14b]">Lighting the arena...</main>;
+    return <StatusScreen message="Lighting the arena..." />;
   }
 
   if (room.status === "lobby" || !match) {
     const rivalReady = room.players.find((seat) => seat.playerId === "p2")?.filled;
     return (
-      <main className="page-shell max-w-2xl gap-5">
+      <main className="page-shell gap-5">
         <Link href="/" className="text-sm uppercase tracking-[0.24em] text-[#f0c14b]">
           Back to hall
         </Link>
@@ -468,6 +517,14 @@ export function MatchArena({ roomCode }: { roomCode: string }) {
           <p className="mt-5 text-sm text-[#d8cbb6]">
             Send the invite link. The room code fills in automatically when the other champion or a spectator opens it.
           </p>
+          {viewer?.ghost && viewer.isHost && !rivalReady ? (
+            <div className="mt-5 grid gap-3 md:grid-cols-[1fr_auto]">
+              <input value={rivalName} onChange={(event) => setRivalName(event.target.value)} maxLength={24} className="field-input" />
+              <button type="button" disabled={busy} onClick={() => void addRival()} className="btn-ghost rounded-full px-5 py-3 uppercase tracking-[0.16em]">
+                Seat this rival
+              </button>
+            </div>
+          ) : null}
           {viewer?.isHost ? (
             <button
               disabled={busy || !rivalReady}
@@ -505,16 +562,18 @@ export function MatchArena({ roomCode }: { roomCode: string }) {
   }
 
   if (match.phase === "battle" || match.phase === "complete" || !featured) {
-    return <main className="grid flex-1 place-items-center text-[#f0c14b]">Reading the verdict...</main>;
+    return <StatusScreen message="Reading the verdict..." />;
   }
 
   const p1 = playerById(match, "p1");
   const p2 = playerById(match, "p2");
   const tossName = match.tossWinner ? playerById(match, match.tossWinner).name : "";
-  const canChoose = Boolean(localHost || viewer?.playerId === match.tossWinner);
+  const canChoose = Boolean(localHost || viewer?.playerId === match.tossWinner || (room.mode === "computer" && match.tossWinner === "p1"));
   const showCenterCard = stage === "slam" || stage === "ready" || stage === "bid" || stage === "handoff" || stage === "wait" || stage === "toss_call" || stage === "toss" || stage === "choice" || stage === "fill";
   const ghostCaller = match.ghostCaller ? playerById(match, match.ghostCaller) : null;
-  const canCallToss = Boolean(ghostCaller && viewer?.ghostToss && (localHost || viewer?.playerId === ghostCaller.id));
+  const canCallToss = Boolean(
+    viewer?.ghostToss && (ghostCaller ? localHost || viewer?.playerId === ghostCaller.id : viewer?.ghost),
+  );
   const tossWinnerId = match.tossWinner ?? match.lastRound?.tossWinner ?? null;
   const ownerName = claimWinner ? playerById(match, claimWinner).name : undefined;
   const mySeat = viewer?.playerId ? playerById(match, viewer.playerId) : null;
@@ -534,7 +593,7 @@ export function MatchArena({ roomCode }: { roomCode: string }) {
   return (
     <LayoutGroup>
       <motion.main
-        className="mx-auto flex w-full max-w-7xl flex-1 flex-col gap-4 px-4 py-5 md:px-6"
+        className="page-shell arena-shell gap-4"
         animate={stage === "slam" && !reduceMotion ? { x: [0, -7, 6, -3, 0], y: [0, 3, -2, 0] } : { x: 0, y: 0 }}
         transition={{ duration: 0.42, delay: 0.18 }}
       >
@@ -548,12 +607,28 @@ export function MatchArena({ roomCode }: { roomCode: string }) {
                 {ratingsHidden ? "Show ratings" : "Hide ratings"}
               </button>
             ) : null}
-            <div className="display text-2xl text-white">
-              Round {Math.min(match.roundIndex + 1, match.packSize)} / {match.packSize}
+            <div className="text-right">
+              <div className="display text-2xl text-white">
+                Round {Math.min(match.roundIndex + 1, match.packSize)} / {match.packSize}
+              </div>
+              {match.phase === "bidding" && secondsLeft !== null ? (
+                <div className={`bid-clock ${secondsLeft <= 5 ? "is-hot" : ""}`}>{secondsLeft}s</div>
+              ) : null}
             </div>
           </div>
         </div>
-        <ShareRoom code={room.code} />
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <ShareRoom code={room.code} />
+          <div className="flex flex-wrap items-center gap-2 text-xs uppercase tracking-[0.16em] text-[#b7aa96]">
+            <span className={room.p1Connected === false ? "presence is-off" : "presence"}>{p1.name}</span>
+            <span className={room.p2Connected === false ? "presence is-off" : "presence"}>{p2.name}</span>
+            {!spectator ? (
+              <button type="button" disabled={busy} onClick={() => void leaveMatch()} className="btn-ghost rounded-full px-4 py-2 text-xs uppercase tracking-[0.16em]">
+                Leave
+              </button>
+            ) : null}
+          </div>
+        </div>
 
         <section className="arena-table p-3 md:p-5">
           {stage === "slam" ? <div className="slam-flash" /> : null}
@@ -619,8 +694,10 @@ export function MatchArena({ roomCode }: { roomCode: string }) {
                           ? "You are watching. The next move opens on its own."
                           : match.phase === "roster_fill"
                             ? "One roster is full. This card goes to the other champion."
-                            : match.phase === "awaiting_toss"
-                              ? `${ghostCaller?.name ?? "A champion"} calls the toss.`
+                              : match.phase === "awaiting_toss"
+                              ? canCallToss
+                                ? "Call the toss."
+                                : "The hall is flipping the coin."
                               : match.phase === "awaiting_choice"
                                 ? "Both champions passed. The initials come up next."
                                 : "Bidding opens on its own."}
@@ -679,7 +756,7 @@ export function MatchArena({ roomCode }: { roomCode: string }) {
                     <motion.div key="toss-call" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} className="text-center">
                       <p className="text-xs uppercase tracking-[0.24em] text-[#b7aa96]">Toss call</p>
                       <p className="display mt-2 text-3xl text-white md:text-4xl">
-                        {ghostCaller?.name ?? "A champion"} decides who wins the toss
+                        {canCallToss ? "Call the toss" : "The hall is flipping the coin"}
                       </p>
                       <p className="mt-3 text-[#d8cbb6]">
                         {match.tossReason === "tie_toss"
@@ -696,7 +773,7 @@ export function MatchArena({ roomCode }: { roomCode: string }) {
                           </button>
                         </div>
                       ) : (
-                        <p className="mt-4 text-[#d8cbb6]">Waiting for {ghostCaller?.name ?? "the other champion"} to call the toss.</p>
+                        <p className="mt-4 text-[#d8cbb6]">The coin is still in the air.</p>
                       )}
                     </motion.div>
                   ) : null}
