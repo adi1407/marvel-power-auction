@@ -28,6 +28,7 @@ import {
   takeFree,
 } from "@/lib/api";
 import { ratingsHideKey } from "@/lib/ghost";
+import { pingHall } from "@/lib/notify";
 import { slamMotif } from "@/lib/slam";
 import { isMuted, playCue, setMuted, unlockAudio } from "@/lib/sound";
 import type { DraftedHero, MatchState, PlayerId, PublicPlayer, RoomState } from "@/lib/types";
@@ -150,6 +151,9 @@ export function MatchArena({ roomCode }: { roomCode: string }) {
   const lastHighBid = useRef(0);
   const lastSkipOffer = useRef(false);
   const lastClaimKey = useRef("");
+  const stallKey = useRef("");
+  const stallPinged = useRef("");
+  const [stallNotice, setStallNotice] = useState<string | null>(null);
   const [raiseFlash, setRaiseFlash] = useState<string | null>(null);
   const stageRef = useRef(stage);
   const advancingRef = useRef(false);
@@ -258,6 +262,7 @@ export function MatchArena({ roomCode }: { roomCode: string }) {
 
   useEffect(() => {
     if (stage !== "walkout") return;
+    playCue("walkout");
     const wait = reduceMotion ? 400 : 1800;
     const timer = window.setTimeout(() => {
       sessionStorage.setItem(walkoutSeenKey(roomCode), "1");
@@ -297,6 +302,36 @@ export function MatchArena({ roomCode }: { roomCode: string }) {
     if (match?.phase !== "bidding" || secondsLeft === null || secondsLeft > 5 || secondsLeft <= 0) return;
     playCue("tick");
   }, [secondsLeft, match?.phase]);
+
+  useEffect(() => {
+    if (!match || spectator) return;
+    const seat = viewer?.playerId;
+    const localTurn = room?.mode === "local";
+    const myTurn =
+      localTurn ||
+      (match.phase === "bidding" && Boolean(seat) && (match.bidTurn ?? "p1") === seat) ||
+      (match.phase === "awaiting_toss" && Boolean(seat) && (match.ghostCaller ?? seat) === seat) ||
+      (match.phase === "awaiting_choice" && Boolean(seat) && match.tossWinner === seat) ||
+      ((match.phase === "roster_fill" || match.phase === "reveal") && Boolean(seat));
+    const key = `${match.phase}:${match.roundIndex}:${match.bidTurn ?? ""}:${match.tossWinner ?? ""}:${match.ghostCaller ?? ""}:${match.currentHero?.id ?? ""}`;
+    if (!myTurn) {
+      stallKey.current = key;
+      setStallNotice(null);
+      return;
+    }
+    if (stallKey.current !== key) {
+      stallKey.current = key;
+      setStallNotice(null);
+    }
+    const timer = window.setTimeout(() => {
+      if (stallPinged.current === key) return;
+      stallPinged.current = key;
+      const body = "The draft is waiting on your move.";
+      setStallNotice(body);
+      pingHall("Your move", body);
+    }, 8000);
+    return () => window.clearTimeout(timer);
+  }, [match?.phase, match?.roundIndex, match?.bidTurn, match?.tossWinner, match?.ghostCaller, match?.currentHero?.id, room?.mode, spectator, viewer?.playerId]);
 
   useEffect(() => {
     if (stage !== "claim" || !match?.lastRound) return;
@@ -771,13 +806,29 @@ export function MatchArena({ roomCode }: { roomCode: string }) {
   }
 
   if (stage === "walkout") {
+    const left = room.players.find((seat) => seat.playerId === "p1");
+    const right = room.players.find((seat) => seat.playerId === "p2");
     return (
       <main className="page-shell">
         <p className="text-xs uppercase tracking-[0.32em] text-[#f0c14b]">Champion walkout</p>
-        <h1 className="display mt-3 text-6xl text-white md:text-8xl">
-          {playerById(match, "p1").name}
-          <span className="block text-[#e10600]">vs {playerById(match, "p2").name}</span>
-        </h1>
+        <div className="walkout-pair mt-5">
+          <div>
+            {(left?.banners ?? []).map((banner) => (
+              <p key={`p1-${banner}`} className="walkout-banner">
+                {banner}
+              </p>
+            ))}
+            <h1 className="display mt-2 text-6xl text-white md:text-8xl">{playerById(match, "p1").name}</h1>
+          </div>
+          <div>
+            {(right?.banners ?? []).map((banner) => (
+              <p key={`p2-${banner}`} className="walkout-banner is-rival">
+                {banner}
+              </p>
+            ))}
+            <h1 className="display mt-2 text-6xl text-[#e10600] md:text-8xl">vs {playerById(match, "p2").name}</h1>
+          </div>
+        </div>
         <p className="mt-4 text-[#d8cbb6]">The first card hits the block on its own.</p>
       </main>
     );
@@ -831,6 +882,7 @@ export function MatchArena({ roomCode }: { roomCode: string }) {
           : `${turnName} opens the bid.`;
   const goingOnce = match.phase === "bidding" && secondsLeft !== null && secondsLeft <= 5;
   const slamClass = `slam-flash slam-${slamMotif(featured)}`;
+  const stallBanner = stallNotice;
 
   return (
     <LayoutGroup>
@@ -840,6 +892,9 @@ export function MatchArena({ roomCode }: { roomCode: string }) {
         animate={stage === "slam" && !reduceMotion ? { x: [0, -7, 6, -3, 0], y: [0, 3, -2, 0] } : { x: 0, y: 0 }}
         transition={{ duration: 0.42, delay: 0.18 }}
       >
+        {stallBanner ? (
+          <p className="stall-ping panel rounded-2xl px-4 py-3 text-sm text-white">Your move. {stallBanner}</p>
+        ) : null}
         <div className="arena-toolbar flex items-center justify-between gap-3">
           <Link href="/" className="text-xs uppercase tracking-[0.24em] text-[#f0c14b]">
             Power Auction

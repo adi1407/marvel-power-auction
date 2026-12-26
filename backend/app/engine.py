@@ -6,6 +6,7 @@ import uuid
 from dataclasses import dataclass, field
 
 from app.pack import PACK_SIZE, draw_balanced_pack, draw_replacement
+from app.roles import role_for_hero
 from app.roster import Character
 from app.schemas import (
     ChoiceAction,
@@ -118,6 +119,7 @@ def public_character(hero: Character, reveal: bool, reveal_forms: bool | None = 
         form=form_name,
         formSealed=not show_form,
         baseName=hero.name,
+        role=role_for_hero(hero) if reveal else None,
     )
 
 

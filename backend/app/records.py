@@ -1,8 +1,19 @@
 from __future__ import annotations
 
+from app.roles import role_for_hero
 from app.rooms import Room
+from app.roster import Character
 from app.schemas import VerdictResponse
-from app.store import claim_match_record, consider_hall_feat, record_history, record_result
+from app.store import (
+    award_title,
+    bump_skill,
+    claim_match_record,
+    consider_hall_feat,
+    persist_hall,
+    record_history,
+    record_result,
+    streak_for,
+)
 
 
 def record_room_result(room: Room, verdict: VerdictResponse) -> None:
@@ -41,6 +52,11 @@ def record_room_result(room: Room, verdict: VerdictResponse) -> None:
                 verdict.averages.get(player_id),
                 both_win=verdict.bothWinner == player_id,
             )
+        team = []
+        public_player = next((player for player in verdict.players if player.id == player_id), None)
+        if public_player:
+            team = [slot.character for slot in public_player.team]
+        hall_role = dominant_role_from_public(team)
         record_history(
             seat.user_id,
             match_id,
@@ -50,7 +66,20 @@ def record_room_result(room: Room, verdict: VerdictResponse) -> None:
             verdict.averages.get(player_id),
             room.mode,
             ranked,
+            hall_role=hall_role,
         )
+        if ranked:
+            for hero in team:
+                bump_skill(seat.user_id, role_from_public(hero), outcome == "win")
+            if outcome == "win":
+                award_title(seat.user_id, "hall-victor", "Hall Victor")
+                if verdict.bothWinner == player_id:
+                    award_title(seat.user_id, "both-win-crown", "Both-Win Crown")
+                streak, _last = streak_for(seat.user_id)
+                if streak >= 3:
+                    award_title(seat.user_id, "streak-keeper", "Streak Keeper")
+                if hall_role:
+                    award_title(seat.user_id, f"role-{hall_role.lower()}", f"{hall_role} Ace")
         recorded_users.add(seat.user_id)
 
     if room.mode != "computer":
@@ -82,3 +111,31 @@ def record_room_result(room: Room, verdict: VerdictResponse) -> None:
                 )
 
     room.stats_recorded = True
+    persist_hall()
+
+
+def role_from_public(hero) -> str:
+    if getattr(hero, "role", None):
+        return str(hero.role)
+    fake = Character(
+        id=hero.id,
+        name=hero.baseName or hero.name,
+        alias=hero.alias,
+        continuity=hero.continuity,
+        power=hero.power or 1,
+        tier=hero.tier or "hero",
+        abilities=list(hero.abilities or []),
+        blurb=hero.blurb,
+        imageUrl=hero.imageUrl,
+    )
+    return role_for_hero(fake)
+
+
+def dominant_role_from_public(heroes) -> str | None:
+    roles = [role_from_public(hero) for hero in heroes]
+    if not roles:
+        return None
+    counts: dict[str, int] = {}
+    for role in roles:
+        counts[role] = counts.get(role, 0) + 1
+    return max(counts, key=lambda role: (counts[role], role))

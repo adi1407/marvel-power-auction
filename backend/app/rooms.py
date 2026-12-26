@@ -110,6 +110,20 @@ class RoomStore:
         self._rooms[code] = room
         return RoomAuthResponse(room=self.view(room, host.token), token=host.token, role="player", playerId="p1")
 
+    def open_lobbies(self) -> list[dict[str, str]]:
+        rows: list[dict[str, str]] = []
+        for room in self._rooms.values():
+            if room.mode != "online" or room.match is not None or room.player2 is not None:
+                continue
+            rows.append(
+                {
+                    "code": room.code,
+                    "hostName": room.player1.name,
+                    "hostId": room.player1.user_id or "",
+                }
+            )
+        return rows
+
     def get(self, code: str) -> Room:
         room = self._rooms.get(code.strip().upper())
         if not room:
@@ -279,13 +293,22 @@ class RoomStore:
 
     def view(self, room: Room, token: str | None) -> RoomState:
         viewer, _ = self.viewer(room, token)
+        from app.auth import walkout_banners
+
         players = [
-            SeatView(name=room.player1.name, role="player", playerId="p1", filled=True),
+            SeatView(
+                name=room.player1.name,
+                role="player",
+                playerId="p1",
+                filled=True,
+                banners=walkout_banners(room.player1.user_id),
+            ),
             SeatView(
                 name=room.player2.name if room.player2 else "Waiting",
                 role="player",
                 playerId="p2",
                 filled=room.player2 is not None,
+                banners=walkout_banners(room.player2.user_id) if room.player2 else [],
             ),
         ]
         spectators = [SeatView(name=seat.name, role="spectator") for seat in room.spectators]

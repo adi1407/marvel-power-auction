@@ -1,6 +1,6 @@
 const MUTE_KEY = "mav-mute";
 
-type Cue = "slam" | "raise" | "skip" | "tick" | "hammer";
+type Cue = "slam" | "raise" | "skip" | "tick" | "hammer" | "walkout" | "horn";
 
 let context: AudioContext | null = null;
 
@@ -60,6 +60,18 @@ export function playCue(cue: Cue) {
   }
   if (cue === "tick") {
     tone(880, 0.05, "square", 0.03);
+    return;
+  }
+  if (cue === "walkout") {
+    tone(196, 0.22, "sawtooth", 0.05, 40);
+    tone(294, 0.28, "triangle", 0.05, 60);
+    tone(392, 0.36, "square", 0.035);
+    return;
+  }
+  if (cue === "horn") {
+    tone(174, 0.45, "sawtooth", 0.07, 20);
+    tone(261, 0.5, "square", 0.05, 30);
+    tone(349, 0.55, "triangle", 0.04);
     return;
   }
   tone(140, 0.22, "square", 0.07, -70);

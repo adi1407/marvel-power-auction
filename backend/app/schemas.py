@@ -82,6 +82,25 @@ class NextHeroRequest(BaseModel):
     heroId: str = Field(min_length=1, max_length=64)
 
 
+class ChallengeRequest(BaseModel):
+    rivalId: str = Field(min_length=1, max_length=64)
+
+
+class PresenceBeat(BaseModel):
+    looking: bool = False
+    roomCode: str | None = Field(default=None, max_length=8)
+
+
+class PresenceRow(BaseModel):
+    id: str
+    name: str
+    picture: str | None = None
+    rank: int | None = None
+    looking: bool = False
+    roomCode: str | None = None
+    friend: bool = False
+
+
 class HeartbeatRequest(BaseModel):
     token: str = Field(min_length=8, max_length=64)
 
@@ -99,6 +118,7 @@ class PublicCharacter(BaseModel):
     form: str | None = None
     formSealed: bool = True
     baseName: str | None = None
+    role: str | None = None
 
 
 class DraftedHero(BaseModel):
@@ -202,6 +222,7 @@ class SeatView(BaseModel):
     role: SeatRole
     playerId: PlayerId | None = None
     filled: bool = True
+    banners: list[str] = Field(default_factory=list)
 
 
 class RoomViewer(BaseModel):
@@ -250,6 +271,29 @@ class MatchHistoryItem(BaseModel):
     mode: str
     ranked: bool = True
     playedAt: str
+    hallRole: str | None = None
+
+
+class HallTitle(BaseModel):
+    titleKey: str
+    label: str
+    earnedCount: int
+
+
+class HallSkill(BaseModel):
+    role: str
+    picks: int
+    wins: int
+
+
+class HallAlert(BaseModel):
+    id: int
+    kind: str
+    title: str
+    body: str
+    roomCode: str | None = None
+    actorId: str | None = None
+    targetId: str | None = None
 
 
 class HallFeat(BaseModel):
@@ -279,6 +323,16 @@ class UserProfile(BaseModel):
     streak: int = 0
     lastResult: str | None = None
     recentMatches: list[MatchHistoryItem] = Field(default_factory=list)
+    titles: list[HallTitle] = Field(default_factory=list)
+    skillMap: list[HallSkill] = Field(default_factory=list)
+    hallRole: str | None = None
+
+
+class WeeklyCup(BaseModel):
+    weekStart: str
+    weekEnd: str
+    formula: str
+    rows: list[UserProfile] = Field(default_factory=list)
 
 
 class AuthResponse(BaseModel):

@@ -16,6 +16,7 @@ export type Character = {
   form?: string | null;
   formSealed?: boolean;
   baseName?: string | null;
+  role?: string | null;
 };
 
 export type DraftedHero = {
@@ -119,6 +120,7 @@ export type SeatView = {
   role: SeatRole;
   playerId?: PlayerId | null;
   filled: boolean;
+  banners?: string[];
 };
 
 export type RoomViewer = {
@@ -183,6 +185,46 @@ export type MatchHistoryItem = {
   mode: string;
   ranked: boolean;
   playedAt: string;
+  hallRole?: string | null;
+};
+
+export type HallTitle = {
+  titleKey: string;
+  label: string;
+  earnedCount: number;
+};
+
+export type HallSkill = {
+  role: string;
+  picks: number;
+  wins: number;
+};
+
+export type HallAlert = {
+  id: number;
+  kind: string;
+  title: string;
+  body: string;
+  roomCode?: string | null;
+  actorId?: string | null;
+  targetId?: string | null;
+};
+
+export type PresenceRow = {
+  id: string;
+  name: string;
+  picture: string | null;
+  rank: number | null;
+  looking: boolean;
+  roomCode?: string | null;
+  friend: boolean;
+};
+
+export type WeeklyCup = {
+  weekStart: string;
+  weekEnd: string;
+  formula: string;
+  rows: UserProfile[];
 };
 
 export type HallFeat = {
@@ -212,6 +254,9 @@ export type UserProfile = {
   streak?: number;
   lastResult?: string | null;
   recentMatches?: MatchHistoryItem[];
+  titles?: HallTitle[];
+  skillMap?: HallSkill[];
+  hallRole?: string | null;
 };
 
 export type AuthResponse = {

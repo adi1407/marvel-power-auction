@@ -102,6 +102,26 @@ def _init(conn: sqlite3.Connection) -> None:
             created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
             UNIQUE(user_id, match_id)
         );
+        CREATE TABLE IF NOT EXISTS hall_titles (
+            user_id TEXT NOT NULL,
+            title_key TEXT NOT NULL,
+            label TEXT NOT NULL,
+            earned_count INTEGER NOT NULL DEFAULT 0,
+            PRIMARY KEY (user_id, title_key)
+        );
+        CREATE TABLE IF NOT EXISTS hall_skills (
+            user_id TEXT NOT NULL,
+            role TEXT NOT NULL,
+            picks INTEGER NOT NULL DEFAULT 0,
+            wins INTEGER NOT NULL DEFAULT 0,
+            PRIMARY KEY (user_id, role)
+        );
+        CREATE TABLE IF NOT EXISTS hall_friends (
+            user_id TEXT NOT NULL,
+            friend_id TEXT NOT NULL,
+            created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            PRIMARY KEY (user_id, friend_id)
+        );
         """
     )
     conn.commit()
@@ -123,6 +143,10 @@ def _init(conn: sqlite3.Connection) -> None:
         conn.commit()
     if "both_wins" not in columns:
         conn.execute("ALTER TABLE users ADD COLUMN both_wins INTEGER NOT NULL DEFAULT 0")
+        conn.commit()
+    history_columns = {row[1] for row in conn.execute("PRAGMA table_info(match_history)").fetchall()}
+    if "hall_role" not in history_columns:
+        conn.execute("ALTER TABLE match_history ADD COLUMN hall_role TEXT")
         conn.commit()
 
 
@@ -148,7 +172,18 @@ def _snapshot() -> dict[str, Any]:
     matches = [row[0] for row in conn.execute("SELECT match_id FROM recorded_matches").fetchall()]
     history = [dict(row) for row in conn.execute("SELECT * FROM match_history").fetchall()]
     feats = [dict(row) for row in conn.execute("SELECT * FROM hall_feats").fetchall()]
-    return {"users": users, "recorded_matches": matches, "match_history": history, "hall_feats": feats}
+    titles = [dict(row) for row in conn.execute("SELECT * FROM hall_titles").fetchall()]
+    skills = [dict(row) for row in conn.execute("SELECT * FROM hall_skills").fetchall()]
+    friends = [dict(row) for row in conn.execute("SELECT * FROM hall_friends").fetchall()]
+    return {
+        "users": users,
+        "recorded_matches": matches,
+        "match_history": history,
+        "hall_feats": feats,
+        "hall_titles": titles,
+        "hall_skills": skills,
+        "hall_friends": friends,
+    }
 
 
 def _load_snapshot(payload: dict[str, Any]) -> None:
@@ -158,6 +193,9 @@ def _load_snapshot(payload: dict[str, Any]) -> None:
     conn.execute("DELETE FROM recorded_matches")
     conn.execute("DELETE FROM match_history")
     conn.execute("DELETE FROM hall_feats")
+    conn.execute("DELETE FROM hall_titles")
+    conn.execute("DELETE FROM hall_skills")
+    conn.execute("DELETE FROM hall_friends")
     conn.execute("DELETE FROM users")
     for user in payload.get("users") or []:
         conn.execute(
@@ -187,8 +225,8 @@ def _load_snapshot(payload: dict[str, Any]) -> None:
         conn.execute(
             """
             INSERT OR IGNORE INTO match_history (
-                user_id, match_id, opponent, outcome, both_win, average_power, mode, ranked, created_at
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                user_id, match_id, opponent, outcome, both_win, average_power, mode, ranked, created_at, hall_role
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """,
             (
                 row["user_id"],
@@ -200,6 +238,7 @@ def _load_snapshot(payload: dict[str, Any]) -> None:
                 row.get("mode") or "online",
                 int(row.get("ranked") if row.get("ranked") is not None else 1),
                 row.get("created_at"),
+                row.get("hall_role"),
             ),
         )
     for row in payload.get("hall_feats") or []:
@@ -218,6 +257,30 @@ def _load_snapshot(payload: dict[str, Any]) -> None:
                 row["match_id"],
                 row.get("created_at"),
             ),
+        )
+    for row in payload.get("hall_titles") or []:
+        conn.execute(
+            """
+            INSERT OR REPLACE INTO hall_titles (user_id, title_key, label, earned_count)
+            VALUES (?, ?, ?, ?)
+            """,
+            (row["user_id"], row["title_key"], row["label"], int(row.get("earned_count") or 0)),
+        )
+    for row in payload.get("hall_skills") or []:
+        conn.execute(
+            """
+            INSERT OR REPLACE INTO hall_skills (user_id, role, picks, wins)
+            VALUES (?, ?, ?, ?)
+            """,
+            (row["user_id"], row["role"], int(row.get("picks") or 0), int(row.get("wins") or 0)),
+        )
+    for row in payload.get("hall_friends") or []:
+        conn.execute(
+            """
+            INSERT OR REPLACE INTO hall_friends (user_id, friend_id, created_at)
+            VALUES (?, ?, ?)
+            """,
+            (row["user_id"], row["friend_id"], row.get("created_at")),
         )
     conn.commit()
 
@@ -758,16 +821,17 @@ def record_history(
     average: float | None,
     mode: str,
     ranked: bool,
+    hall_role: str | None = None,
 ) -> None:
     conn = connect()
     with _LOCK:
         conn.execute(
             """
             INSERT OR IGNORE INTO match_history (
-                user_id, match_id, opponent, outcome, both_win, average_power, mode, ranked
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                user_id, match_id, opponent, outcome, both_win, average_power, mode, ranked, hall_role
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
             """,
-            (user_id, match_id, opponent, outcome, 1 if both_win else 0, average, mode, 1 if ranked else 0),
+            (user_id, match_id, opponent, outcome, 1 if both_win else 0, average, mode, 1 if ranked else 0, hall_role),
         )
         conn.commit()
     persist_hall()
@@ -785,6 +849,7 @@ def history_for(user_id: str, limit: int = 10) -> list[dict[str, Any]]:
             h.mode,
             h.ranked,
             h.created_at,
+            h.hall_role,
             opp.average_power AS opponent_average_power
         FROM match_history h
         LEFT JOIN match_history opp
@@ -858,9 +923,132 @@ def consider_hall_feat(feat_key: str, champion: str, hero_name: str, paid: int, 
         persist_hall()
 
 
+def award_title(user_id: str, title_key: str, label: str, count: int = 1) -> None:
+    conn = connect()
+    with _LOCK:
+        conn.execute(
+            """
+            INSERT INTO hall_titles (user_id, title_key, label, earned_count)
+            VALUES (?, ?, ?, ?)
+            ON CONFLICT(user_id, title_key) DO UPDATE SET
+                earned_count = hall_titles.earned_count + excluded.earned_count,
+                label = excluded.label
+            """,
+            (user_id, title_key, label, count),
+        )
+        conn.commit()
+    persist_hall()
+
+
+def set_title_count(user_id: str, title_key: str, label: str, count: int) -> None:
+    if count <= 0:
+        return
+    conn = connect()
+    with _LOCK:
+        conn.execute(
+            """
+            INSERT INTO hall_titles (user_id, title_key, label, earned_count)
+            VALUES (?, ?, ?, ?)
+            ON CONFLICT(user_id, title_key) DO UPDATE SET
+                earned_count = MAX(hall_titles.earned_count, excluded.earned_count),
+                label = excluded.label
+            """,
+            (user_id, title_key, label, count),
+        )
+        conn.commit()
+
+
+def titles_for(user_id: str) -> list[dict[str, Any]]:
+    rows = connect().execute(
+        "SELECT title_key, label, earned_count FROM hall_titles WHERE user_id = ? ORDER BY earned_count DESC, label",
+        (user_id,),
+    ).fetchall()
+    return [dict(row) for row in rows]
+
+
+def bump_skill(user_id: str, role: str, won: bool) -> None:
+    conn = connect()
+    with _LOCK:
+        conn.execute(
+            """
+            INSERT INTO hall_skills (user_id, role, picks, wins)
+            VALUES (?, ?, 1, ?)
+            ON CONFLICT(user_id, role) DO UPDATE SET
+                picks = hall_skills.picks + 1,
+                wins = hall_skills.wins + excluded.wins
+            """,
+            (user_id, role, 1 if won else 0),
+        )
+        conn.commit()
+
+
+def skills_for(user_id: str) -> list[dict[str, Any]]:
+    rows = connect().execute(
+        "SELECT role, picks, wins FROM hall_skills WHERE user_id = ? ORDER BY picks DESC, role",
+        (user_id,),
+    ).fetchall()
+    return [dict(row) for row in rows]
+
+
 def mark_match_recorded(match_id: str) -> None:
     conn = connect()
     with _LOCK:
         conn.execute("INSERT OR IGNORE INTO recorded_matches (match_id) VALUES (?)", (match_id,))
         conn.commit()
     persist_hall()
+
+
+def add_friend(user_id: str, friend_id: str) -> None:
+    if user_id == friend_id:
+        return
+    conn = connect()
+    with _LOCK:
+        conn.execute(
+            "INSERT OR IGNORE INTO hall_friends (user_id, friend_id) VALUES (?, ?)",
+            (user_id, friend_id),
+        )
+        conn.execute(
+            "INSERT OR IGNORE INTO hall_friends (user_id, friend_id) VALUES (?, ?)",
+            (friend_id, user_id),
+        )
+        conn.commit()
+    persist_hall()
+
+
+def remove_friend(user_id: str, friend_id: str) -> None:
+    conn = connect()
+    with _LOCK:
+        conn.execute(
+            "DELETE FROM hall_friends WHERE (user_id = ? AND friend_id = ?) OR (user_id = ? AND friend_id = ?)",
+            (user_id, friend_id, friend_id, user_id),
+        )
+        conn.commit()
+    persist_hall()
+
+
+def friends_for(user_id: str) -> list[str]:
+    rows = connect().execute(
+        "SELECT friend_id FROM hall_friends WHERE user_id = ? ORDER BY created_at DESC",
+        (user_id,),
+    ).fetchall()
+    return [str(row["friend_id"]) for row in rows]
+
+
+def is_friend(user_id: str, friend_id: str) -> bool:
+    row = connect().execute(
+        "SELECT 1 FROM hall_friends WHERE user_id = ? AND friend_id = ?",
+        (user_id, friend_id),
+    ).fetchone()
+    return row is not None
+
+
+def weekly_history(since: str) -> list[dict[str, Any]]:
+    rows = connect().execute(
+        """
+        SELECT user_id, outcome, both_win, average_power, ranked, created_at
+        FROM match_history
+        WHERE ranked = 1 AND created_at >= ?
+        """,
+        (since,),
+    ).fetchall()
+    return [dict(row) for row in rows]

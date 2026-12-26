@@ -262,6 +262,117 @@ body::before {
   color: #d8cbb6;
 }
 
+.marvel-card-role {
+  margin-top: 4px;
+  font-size: 11px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: #f0c14b;
+}
+
+.hall-watch {
+  position: fixed;
+  right: 1rem;
+  bottom: 1rem;
+  z-index: 40;
+  max-width: 22rem;
+  padding: 1rem 1.1rem;
+}
+
+.stall-ping {
+  border: 1px solid rgba(240, 193, 75, 0.45);
+}
+
+.title-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+
+.title-chip {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  border-radius: 999px;
+  border: 1px solid rgba(240, 193, 75, 0.35);
+  padding: 0.45rem 0.9rem;
+  color: #fff;
+}
+
+.title-chip span {
+  color: #f0c14b;
+}
+
+.skill-map {
+  display: grid;
+  gap: 0.55rem;
+}
+
+.skill-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  color: #e8dcc8;
+}
+
+.rank-role {
+  display: block;
+  margin-top: 0.15rem;
+  color: #b7aa96;
+  font-size: 0.75rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.rank-titles {
+  display: block;
+  margin-top: 0.2rem;
+  color: #f0c14b;
+  font-size: 0.72rem;
+  letter-spacing: 0.06em;
+}
+
+.walkout-pair {
+  display: grid;
+  gap: 1.5rem;
+}
+
+.walkout-banner {
+  display: inline-flex;
+  border-radius: 999px;
+  border: 1px solid rgba(240, 193, 75, 0.55);
+  padding: 0.35rem 0.85rem;
+  color: #f0c14b;
+  font-size: 0.78rem;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+}
+
+.walkout-banner.is-rival {
+  border-color: rgba(225, 6, 0, 0.55);
+  color: #ffb4ae;
+}
+
+.steal-highlight {
+  border-radius: 1.25rem;
+  border: 1px solid rgba(240, 193, 75, 0.35);
+  padding: 1rem 1.1rem;
+  background: rgba(240, 193, 75, 0.06);
+}
+
+.presence-list {
+  display: grid;
+  gap: 0.65rem;
+}
+
+.presence-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+}
+
 .marvel-card-power {
   min-width: 52px;
   border-radius: 12px;

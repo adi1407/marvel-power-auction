@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 import { MarvelCard } from "@/components/MarvelCard";
 import { StatusScreen } from "@/components/StatusPanel";
 import { battleSeenKey, getRoom, getVerdict, joinRoom, rematchRoom, saveSeat, readSeat } from "@/lib/api";
+import { playCue, unlockAudio } from "@/lib/sound";
 import type { PublicPlayer, RoomState, Verdict } from "@/lib/types";
 
 function RosterColumn({
@@ -58,7 +59,11 @@ export function ResultView({ matchId }: { matchId: string }) {
 
   useEffect(() => {
     getVerdict(matchId)
-      .then(setVerdict)
+      .then((next) => {
+        setVerdict(next);
+        unlockAudio();
+        playCue("walkout");
+      })
       .catch((err) => setError(err instanceof Error ? err.message : "Verdict unavailable"));
   }, [matchId]);
 
@@ -198,6 +203,18 @@ export function ResultView({ matchId }: { matchId: string }) {
             Closest leftover cash: {p1.name} ${p1.cash} · {p2.name} ${p2.cash} · gap ${closestCash}
           </li>
         </ul>
+        {steal ? (
+          <div className="steal-highlight mt-5">
+            <p className="text-xs uppercase tracking-[0.22em] text-[#f0c14b]">Skip-steal highlight</p>
+            <p className="mt-2 text-white">
+              {steal.player.name} took {steal.slot.character.form || steal.slot.character.name} for $0
+              {steal.slot.character.power != null ? ` · ${steal.slot.character.power} power` : ""}.
+            </p>
+            <div className="mt-4 max-w-xs">
+              <MarvelCard hero={steal.slot.character} variant="mini" owner={steal.player.name} paid={0} showRating showForm />
+            </div>
+          </div>
+        ) : null}
       </section>
       <div className="mt-8 grid gap-4 md:grid-cols-2">
         <RosterColumn player={p1} average={verdict.averages.p1} winner={verdict.winner === "p1"} />

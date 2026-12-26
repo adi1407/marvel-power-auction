@@ -12,6 +12,7 @@ const NAV = [
   { href: "/play", label: "Play" },
   { href: "/join", label: "Join" },
   { href: "/leaderboard", label: "Ranks" },
+  { href: "/cup", label: "Cup" },
 ];
 
 export function SiteHeader() {

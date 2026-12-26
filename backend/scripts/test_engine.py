@@ -122,6 +122,19 @@ def main() -> None:
     assert hidden.currentHero.form is None
     assert hidden.currentHero.formSealed is True
     assert hidden.formsRevealed is False
+    assert hidden.currentHero.role is None
+
+    from app.alerts import list_alerts, publish_alert
+    from app.roles import HALL_ROLES, role_for_hero
+
+    assert all(role_for_hero(hero) in HALL_ROLES for hero in roster)
+    publish_alert("room", "Rival room open", "Host opened room TEST01.", "TEST01", "host-1")
+    assert list_alerts(0, "host-1") == []
+    rival_alerts = list_alerts(0, "rival-1")
+    assert rival_alerts and rival_alerts[-1]["roomCode"] == "TEST01"
+    publish_alert("challenge", "Challenge issued", "Host challenged Rival.", "TEST02", "host-1", "rival-1")
+    assert all(row["kind"] != "challenge" for row in list_alerts(0, "other-1"))
+    assert any(row["kind"] == "challenge" for row in list_alerts(0, "rival-1"))
 
     named = new_match("ADI-NAME", "Adi", "Steve")
     assert named.players["p1"].skips == 2
@@ -201,6 +214,9 @@ def main() -> None:
     assert battle_state.formsRevealed is True
     assert battle_state.currentHero is None
     assert battle_state.battle is not None
+    for player in battle_state.players:
+        for slot in player.team:
+            assert slot.character.role in HALL_ROLES
     for player_id, team in (("p1", match.players["p1"].team), ("p2", match.players["p2"].team)):
         fighters = match.battle.fighters[player_id]
         assert len(fighters) == len(team) == 5
@@ -407,6 +423,16 @@ def main() -> None:
     assert host_profile["matches"] == 1
     assert rival_profile["matches"] == 1
     assert host_profile["wins"] + host_profile["losses"] + host_profile["draws"] == 1
+    from app.store import history_for, skills_for, titles_for
+
+    host_history = history_for("stats-host")
+    assert host_history and host_history[0]["hall_role"] in HALL_ROLES
+    assert sum(row["picks"] for row in skills_for("stats-host")) == 5
+    host_board = next(item for item in ranked_users() if item["id"] == "stats-host")
+    assert host_board["skillMap"]
+    if host_profile["wins"]:
+        assert any(row["title_key"] == "hall-victor" for row in titles_for("stats-host"))
+        assert host_board["titles"]
     if stats_verdict.bothWinner == "p1":
         assert host_profile["both_wins"] == 1
     if stats_verdict.bothWinner == "p2":
@@ -453,6 +479,8 @@ def main() -> None:
     cpu_verdict = build_verdict(cpu_match, revealed_players(cpu_match))
     record_room_result(ROOMS.get(cpu_room.room.code), cpu_verdict)
     assert list_hall_feats() == cpu_feats_before
+    assert skills_for("stats-host")  # computer practice must not wipe ranked skill picks
+    assert sum(row["picks"] for row in skills_for("stats-host")) == 5
 
     rank_a = upsert_google_user("rank-a", "a@example.com", "Alpha", None)
     rank_b = upsert_google_user("rank-b", "b@example.com", "Beta", None)
@@ -550,6 +578,25 @@ def main() -> None:
     assert earlier_row["outcome"] == "win" and int(earlier_row["both_win"]) == 0
     persist_hall()
     os.environ.pop("HALL_RESTORE", None)
+
+    from app.auth import weekly_cup, walkout_banners
+    from app.store import add_friend, friends_for, record_history
+
+    add_friend(adi_id, kumar_id)
+    assert kumar_id in friends_for(adi_id)
+    assert adi_id in friends_for(kumar_id)
+    record_history(adi_id, "CUP1:CUP1", "Rival", "win", True, 70, "online", True)
+    record_history(kumar_id, "CUP2:CUP2", "Rival", "win", False, 80, "online", True)
+    cup = weekly_cup()
+    assert cup["formula"].startswith("wins")
+    cup_ids = [row["id"] for row in cup["rows"]]
+    assert adi_id in cup_ids and kumar_id in cup_ids
+    adi_cup = next(row for row in cup["rows"] if row["id"] == adi_id)
+    kumar_cup = next(row for row in cup["rows"] if row["id"] == kumar_id)
+    if adi_cup["wins"] == kumar_cup["wins"]:
+        assert cup_ids.index(adi_id) < cup_ids.index(kumar_id) or adi_cup["bothWins"] >= kumar_cup["bothWins"]
+    banners = walkout_banners(adi_id)
+    assert "Undefeated" in banners or "Hall Sovereign" in banners
 
     print("roster", len(roster))
     print("room", code)

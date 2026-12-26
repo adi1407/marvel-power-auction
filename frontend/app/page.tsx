@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { HallPresence } from "@/components/HallPresence";
 import { HallStrip } from "@/components/HallStrip";
 
 const RULES = [
@@ -23,6 +24,9 @@ export default function Home() {
   return (
     <main className="page-shell">
       <HallStrip />
+      <div className="mt-6">
+        <HallPresence />
+      </div>
       <p className="hall-kicker text-xs uppercase tracking-[0.42em] text-[#f0c14b]">Two-player draft arena</p>
       <h1 className="display mt-3 text-6xl leading-none text-white md:text-8xl">
         Marvel

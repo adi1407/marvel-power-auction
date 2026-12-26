@@ -132,6 +132,9 @@ def public_user(user: dict[str, Any], rank: int | None = None) -> dict[str, Any]
         "streak": int(user.get("streak") or 0),
         "lastResult": user.get("lastResult"),
         "recentMatches": user.get("recentMatches") or [],
+        "titles": user.get("titles") or [],
+        "skillMap": user.get("skillMap") or [],
+        "hallRole": user.get("hallRole"),
     }
 
 
@@ -146,19 +149,29 @@ def choose_username(user: dict[str, Any], raw: str) -> dict[str, Any]:
     return set_username(user["id"], name)
 
 
+def rank_key(wins: int, both_wins: int, average_power: float | None, matches: int, name: str) -> tuple:
+    return (
+        -int(wins),
+        -int(both_wins),
+        -(float(average_power) if average_power is not None else 0),
+        -((int(wins) / int(matches)) if int(matches) else 0),
+        -int(matches),
+        name.lower(),
+    )
+
+
 def ranked_users() -> list[dict[str, Any]]:
     from app.store import list_users
 
     users = list_users()
     ordered = sorted(
         users,
-        key=lambda item: (
-            -int(item["wins"]),
-            -int(item.get("both_wins") or 0),
-            -((float(item["power_sum"]) / int(item["matches"])) if int(item["matches"]) else 0),
-            -((int(item["wins"]) / int(item["matches"])) if int(item["matches"]) else 0),
-            -int(item["matches"]),
-            item["name"].lower(),
+        key=lambda item: rank_key(
+            int(item["wins"]),
+            int(item.get("both_wins") or 0),
+            (float(item["power_sum"]) / int(item["matches"])) if int(item["matches"]) else 0,
+            int(item["matches"]),
+            item["name"],
         ),
     )
     from app.store import history_for, streak_for
@@ -177,6 +190,7 @@ def ranked_users() -> list[dict[str, Any]]:
                 "mode": row["mode"],
                 "ranked": bool(row["ranked"]),
                 "playedAt": row["created_at"],
+                "hallRole": row["hall_role"] if "hall_role" in row.keys() else None,
             }
             for row in history_for(user["id"])
         ]
@@ -184,7 +198,35 @@ def ranked_users() -> list[dict[str, Any]]:
         payload["streak"] = streak
         payload["lastResult"] = last
         payload["recentMatches"] = recent
-        ranked.append(public_user(payload, rank=index if int(user["matches"]) else None))
+        from app.roles import HALL_ROLES
+        from app.store import set_title_count, skills_for, titles_for
+
+        rank = index if int(user["matches"]) else None
+        known = {row["title_key"]: int(row["earned_count"]) for row in titles_for(user["id"])}
+        if int(user["wins"]) > known.get("hall-victor", 0):
+            set_title_count(user["id"], "hall-victor", "Hall Victor", int(user["wins"]))
+        if int(user.get("both_wins") or 0) > known.get("both-win-crown", 0):
+            set_title_count(user["id"], "both-win-crown", "Both-Win Crown", int(user.get("both_wins") or 0))
+        if rank == 1 and known.get("hall-sovereign", 0) < 1:
+            set_title_count(user["id"], "hall-sovereign", "Hall Sovereign", 1)
+        if int(user["wins"]) >= 5 and int(user["losses"]) == 0 and known.get("undefeated", 0) < 1:
+            set_title_count(user["id"], "undefeated", "Undefeated", 1)
+        payload["titles"] = [
+            {"titleKey": row["title_key"], "label": row["label"], "earnedCount": int(row["earned_count"])}
+            for row in titles_for(user["id"])
+        ]
+        skill_rows = {row["role"]: row for row in skills_for(user["id"])}
+        payload["skillMap"] = [
+            {
+                "role": role,
+                "picks": int(skill_rows[role]["picks"]) if role in skill_rows else 0,
+                "wins": int(skill_rows[role]["wins"]) if role in skill_rows else 0,
+            }
+            for role in HALL_ROLES
+        ]
+        played = [row for row in payload["skillMap"] if row["picks"] > 0]
+        payload["hallRole"] = max(played, key=lambda row: (row["picks"], row["wins"], row["role"]))["role"] if played else None
+        ranked.append(public_user(payload, rank=rank))
     return ranked
 
 
@@ -193,3 +235,100 @@ def profile_for(user_id: str) -> dict[str, Any] | None:
         if item["id"] == user_id:
             return item
     return None
+
+
+def walkout_banners(user_id: str | None) -> list[str]:
+    if not user_id:
+        return []
+    from app.store import get_user, list_users, titles_for
+
+    labels: list[str] = []
+    keys = {row["title_key"] for row in titles_for(user_id)}
+    user = get_user(user_id)
+    leader = None
+    if user is not None:
+        ordered = sorted(
+            list_users(),
+            key=lambda item: rank_key(
+                int(item["wins"]),
+                int(item.get("both_wins") or 0),
+                (float(item["power_sum"]) / int(item["matches"])) if int(item["matches"]) else 0,
+                int(item["matches"]),
+                item["name"],
+            ),
+        )
+        leader = ordered[0]["id"] if ordered and int(ordered[0]["matches"]) else None
+    if "hall-sovereign" in keys or leader == user_id:
+        labels.append("Hall Sovereign")
+    if "undefeated" in keys or (
+        user is not None and int(user["wins"]) >= 5 and int(user["losses"]) == 0
+    ):
+        labels.append("Undefeated")
+    return labels
+
+
+def weekly_cup() -> dict[str, Any]:
+    from datetime import datetime, timedelta, timezone
+
+    from app.store import get_user, weekly_history
+
+    now = datetime.now(timezone.utc)
+    start = (now - timedelta(days=now.weekday())).replace(hour=0, minute=0, second=0, microsecond=0)
+    end = start + timedelta(days=7)
+    since = start.strftime("%Y-%m-%d %H:%M:%S")
+    tallies: dict[str, dict[str, Any]] = {}
+    for row in weekly_history(since):
+        user_id = str(row["user_id"])
+        bucket = tallies.setdefault(
+            user_id,
+            {"wins": 0, "losses": 0, "draws": 0, "both_wins": 0, "matches": 0, "power_sum": 0.0},
+        )
+        bucket["matches"] += 1
+        outcome = str(row["outcome"])
+        if outcome == "win":
+            bucket["wins"] += 1
+        elif outcome == "loss":
+            bucket["losses"] += 1
+        else:
+            bucket["draws"] += 1
+        if int(row.get("both_win") or 0):
+            bucket["both_wins"] += 1
+        if row.get("average_power") is not None:
+            bucket["power_sum"] += float(row["average_power"])
+    ordered = []
+    for user_id, bucket in tallies.items():
+        user = get_user(user_id)
+        if not user:
+            continue
+        matches = int(bucket["matches"])
+        avg = round(float(bucket["power_sum"]) / matches, 1) if matches else None
+        payload = dict(user)
+        payload.update(bucket)
+        payload["averagePower"] = avg
+        ordered.append(payload)
+    ordered.sort(
+        key=lambda item: rank_key(
+            int(item["wins"]),
+            int(item["both_wins"]),
+            item.get("averagePower"),
+            int(item["matches"]),
+            item["name"],
+        )
+    )
+    rows = []
+    for index, user in enumerate(ordered, start=1):
+        public = public_user(user, rank=index)
+        public["email"] = ""
+        public["bothWins"] = int(user["both_wins"])
+        public["averagePower"] = user.get("averagePower")
+        career = profile_for(user["id"])
+        if career:
+            public["titles"] = career.get("titles") or []
+            public["hallRole"] = career.get("hallRole")
+        rows.append(public)
+    return {
+        "weekStart": start.date().isoformat(),
+        "weekEnd": (end - timedelta(days=1)).date().isoformat(),
+        "formula": "wins, then both wins, then average selected power",
+        "rows": rows,
+    }

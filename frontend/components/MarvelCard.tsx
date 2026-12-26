@@ -37,6 +37,7 @@ export function MarvelCard({
             <h3 className="display marvel-card-name">{hero.name}</h3>
             {!mini ? <p className="marvel-card-alias">{hero.alias}</p> : null}
             <p className="marvel-card-form">{formLabel}</p>
+            {showRating && hero.role ? <p className="marvel-card-role">{hero.role}</p> : null}
           </div>
           {showRating && hero.power != null ? (
             <div className="marvel-card-power">

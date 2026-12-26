@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { StatusPanel } from "@/components/StatusPanel";
+import { HallPresence } from "@/components/HallPresence";
 import { getHallFeats, getLeaderboard } from "@/lib/api";
 import { readUser } from "@/lib/auth";
 import type { HallFeat, UserProfile } from "@/lib/types";
@@ -28,6 +29,14 @@ export default function LeaderboardPage() {
       <p className="text-xs uppercase tracking-[0.32em] text-[#f0c14b]">Hall standings</p>
       <h1 className="display mt-2 text-5xl text-white md:text-7xl">Leaderboard</h1>
       <p className="mt-3 max-w-2xl text-[#d8cbb6]">Ranked by battle wins, then both wins, then average selected power.</p>
+      <div className="mt-6">
+        <HallPresence compact />
+      </div>
+      <p className="mt-4">
+        <Link href="/cup" className="text-sm uppercase tracking-[0.16em] text-[#f0c14b]">
+          Open this week's cup
+        </Link>
+      </p>
       <section className="mt-8 grid gap-4 md:grid-cols-2">
         {[
           ["gods", "Hall of Gods", "Most expensive ranked pickup"],
@@ -84,7 +93,18 @@ export default function LeaderboardPage() {
                     ) : (
                       <span className="grid h-8 w-8 place-items-center rounded-full bg-[#e10600] text-xs">{row.name.slice(0, 1)}</span>
                     )}
-                    <span>{row.name}</span>
+                    <span>
+                      {row.name}
+                      {row.hallRole ? <small className="rank-role">{row.hallRole}</small> : null}
+                      {row.titles?.length ? (
+                        <small className="rank-titles">
+                          {row.titles
+                            .slice(0, 3)
+                            .map((title) => `${title.label} ×${title.earnedCount}`)
+                            .join(" · ")}
+                        </small>
+                      ) : null}
+                    </span>
                   </Link>
                 </td>
                 <td>{row.wins}</td>

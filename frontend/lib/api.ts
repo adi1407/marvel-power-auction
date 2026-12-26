@@ -6,9 +6,12 @@ import type {
   RoomMode,
   RoomState,
   SeatRole,
+  HallAlert,
   HallFeat,
+  PresenceRow,
   UserProfile,
   Verdict,
+  WeeklyCup,
 } from "./types";
 
 const API = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
@@ -72,6 +75,44 @@ export function getLeaderboard() {
 
 export function getHallFeats() {
   return request<HallFeat[]>("/hall-feats");
+}
+
+export function getHallAlerts(since = 0) {
+  return request<HallAlert[]>(`/alerts?since=${since}`);
+}
+
+export function getWeeklyCup() {
+  return request<WeeklyCup>("/weekly-cup");
+}
+
+export function getPresence() {
+  return request<PresenceRow[]>("/presence");
+}
+
+export function beatPresence(looking: boolean, roomCode?: string | null) {
+  return request<PresenceRow[]>("/presence", {
+    method: "POST",
+    body: JSON.stringify({ looking, roomCode: roomCode ?? null }),
+  });
+}
+
+export function getFriends() {
+  return request<UserProfile[]>("/friends");
+}
+
+export function addFriend(friendId: string) {
+  return request<UserProfile[]>(`/friends/${encodeURIComponent(friendId)}`, { method: "POST" });
+}
+
+export function removeFriend(friendId: string) {
+  return request<UserProfile[]>(`/friends/${encodeURIComponent(friendId)}`, { method: "DELETE" });
+}
+
+export function challengeRival(rivalId: string) {
+  return request<RoomAuth>("/challenges", {
+    method: "POST",
+    body: JSON.stringify({ rivalId }),
+  });
 }
 
 export function getProfile(id: string) {

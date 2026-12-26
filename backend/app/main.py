@@ -15,6 +15,7 @@ from app.auth import (
     public_user,
     ranked_users,
     require_user,
+    weekly_cup,
 )
 from app.engine import GameError, public_character, revealed_players
 from app.records import record_room_result
@@ -28,7 +29,12 @@ from app.schemas import (
     CreateRoomRequest,
     GhostArmRequest,
     GhostSettingsRequest,
+    ChallengeRequest,
+    HallAlert,
     HallFeat,
+    PresenceBeat,
+    PresenceRow,
+    WeeklyCup,
     GoogleAuthRequest,
     HeartbeatRequest,
     JoinRoomRequest,
@@ -43,7 +49,18 @@ from app.schemas import (
     UserProfile,
     VerdictResponse,
 )
-from app.store import connect, hall_persist_status, list_hall_feats
+from app.alerts import list_alerts, publish_alert
+from app.presence import beat_presence, list_presence
+from app.roles import HALL_ROLES
+from app.store import (
+    add_friend,
+    connect,
+    friends_for,
+    get_user,
+    hall_persist_status,
+    list_hall_feats,
+    remove_friend,
+)
 from app.verdict import build_verdict
 
 load_local_env()
@@ -123,6 +140,124 @@ def leaderboard() -> list[UserProfile]:
     return [_public_profile(item) for item in ranked_users()]
 
 
+@app.get("/weekly-cup", response_model=WeeklyCup)
+def cup() -> WeeklyCup:
+    return WeeklyCup.model_validate(weekly_cup())
+
+
+def _presence_rows(viewer_id: str | None) -> list[PresenceRow]:
+    profiles = {item["id"]: item for item in ranked_users()}
+    friends = set(friends_for(viewer_id)) if viewer_id else set()
+    merged: dict[str, dict] = {}
+    for row in list_presence():
+        profile = profiles.get(row["userId"])
+        if not profile:
+            continue
+        merged[row["userId"]] = {
+            "id": profile["id"],
+            "name": profile["name"],
+            "picture": profile["picture"],
+            "rank": profile["rank"],
+            "looking": bool(row.get("looking")),
+            "roomCode": row.get("roomCode"),
+            "friend": profile["id"] in friends,
+        }
+    for lobby in ROOMS.open_lobbies():
+        host_id = lobby.get("hostId") or ""
+        profile = profiles.get(host_id)
+        if not profile:
+            continue
+        current = merged.get(host_id) or {
+            "id": profile["id"],
+            "name": profile["name"],
+            "picture": profile["picture"],
+            "rank": profile["rank"],
+            "looking": True,
+            "roomCode": lobby["code"],
+            "friend": profile["id"] in friends,
+        }
+        current["looking"] = True
+        current["roomCode"] = lobby["code"]
+        merged[host_id] = current
+    rows = list(merged.values())
+    rows.sort(key=lambda item: (not item["friend"], not item["looking"], item["name"].lower()))
+    return [PresenceRow.model_validate(item) for item in rows]
+
+
+@app.get("/presence", response_model=list[PresenceRow])
+def hall_presence(authorization: str | None = Header(default=None)) -> list[PresenceRow]:
+    user = current_user(authorization)
+    return _presence_rows(user["id"] if user else None)
+
+
+@app.post("/presence", response_model=list[PresenceRow])
+def beat_hall_presence(payload: PresenceBeat, authorization: str | None = Header(default=None)) -> list[PresenceRow]:
+    user = require_user(authorization)
+    beat_presence(user["id"], payload.looking, payload.roomCode)
+    return _presence_rows(user["id"])
+
+
+@app.get("/friends", response_model=list[UserProfile])
+def my_friends(authorization: str | None = Header(default=None)) -> list[UserProfile]:
+    user = require_user(authorization)
+    profiles = {item["id"]: item for item in ranked_users()}
+    return [_public_profile(profiles[friend_id]) for friend_id in friends_for(user["id"]) if friend_id in profiles]
+
+
+@app.post("/friends/{friend_id}", response_model=list[UserProfile])
+def add_hall_friend(friend_id: str, authorization: str | None = Header(default=None)) -> list[UserProfile]:
+    user = require_user(authorization)
+    if friend_id == user["id"]:
+        raise HTTPException(status_code=400, detail="You cannot add yourself as a friend")
+    if not get_user(friend_id):
+        raise HTTPException(status_code=404, detail="Champion not found")
+    add_friend(user["id"], friend_id)
+    return my_friends(authorization)
+
+
+@app.delete("/friends/{friend_id}", response_model=list[UserProfile])
+def drop_hall_friend(friend_id: str, authorization: str | None = Header(default=None)) -> list[UserProfile]:
+    user = require_user(authorization)
+    remove_friend(user["id"], friend_id)
+    return my_friends(authorization)
+
+
+@app.post("/challenges", response_model=RoomAuthResponse)
+def challenge_rival(payload: ChallengeRequest, authorization: str | None = Header(default=None)) -> RoomAuthResponse:
+    user = require_user(authorization)
+    rival = get_user(payload.rivalId)
+    if not rival:
+        raise HTTPException(status_code=404, detail="Rival not found")
+    if rival["id"] == user["id"]:
+        raise HTTPException(status_code=400, detail="Challenge another champion")
+    try:
+        created = ROOMS.create("online", user["name"], None, user)
+    except GameError as exc:
+        _raise(exc)
+        raise
+    beat_presence(user["id"], True, created.room.code)
+    publish_alert(
+        "challenge",
+        "Challenge issued",
+        f"{user['name']} challenged {rival['name']} in room {created.room.code}.",
+        created.room.code,
+        user["id"],
+        rival["id"],
+    )
+    return created
+
+
+@app.get("/hall-roles")
+def hall_roles() -> dict:
+    return {"roles": list(HALL_ROLES)}
+
+
+@app.get("/alerts", response_model=list[HallAlert])
+def hall_alerts(since: int = 0, authorization: str | None = Header(default=None)) -> list[HallAlert]:
+    user = current_user(authorization)
+    return [HallAlert.model_validate(row) for row in list_alerts(since, user["id"] if user else None)]
+
+
 @app.get("/hall-feats", response_model=list[HallFeat])
 def hall_feats() -> list[HallFeat]:
     return [
@@ -191,7 +326,20 @@ def ghost_settings(
 @app.post("/rooms", response_model=RoomAuthResponse)
 def create_room(payload: CreateRoomRequest, authorization: str | None = Header(default=None)) -> RoomAuthResponse:
     try:
-        return ROOMS.create(payload.mode, payload.player1, payload.player2, current_user(authorization))
+        user = current_user(authorization)
+        created = ROOMS.create(payload.mode, payload.player1, payload.player2, user)
+        if payload.mode == "online":
+            host = payload.player1.strip()
+            if user:
+                beat_presence(user["id"], True, created.room.code)
+            publish_alert(
+                "room",
+                "Rival room open",
+                f"{host} opened room {created.room.code}.",
+                created.room.code,
+                user["id"] if user else None,
+            )
+        return created
     except GameError as exc:
         _raise(exc)
         raise
