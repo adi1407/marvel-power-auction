@@ -405,73 +405,86 @@ def repair_restored_power() -> bool:
 def repair_latest_loss() -> bool:
     if _CONN is None:
         return False
-    adi_row = _CONN.execute(
-        "SELECT * FROM match_history WHERE user_id = ? AND match_id = ?",
-        (ADITYA_ID, FLIPPED_LOSS_MATCH_ID),
-    ).fetchone()
-    if adi_row is None or str(adi_row["outcome"]) != "loss":
-        return False
-    opponent = str(adi_row["opponent"] or "")
-    if "jivanshu" not in opponent.lower():
+    adi_losses = _CONN.execute(
+        """
+        SELECT * FROM match_history
+        WHERE user_id = ? AND outcome = 'loss'
+        ORDER BY id ASC
+        """,
+        (ADITYA_ID,),
+    ).fetchall()
+    pending = [
+        row
+        for row in adi_losses
+        if "jivanshu" in str(row["opponent"] or "").lower()
+    ]
+    if not pending:
         return False
 
-    jiv_row = _CONN.execute(
-        "SELECT * FROM match_history WHERE user_id = ? AND match_id = ?",
-        (JIVANSHU_KUMAR_ID, FLIPPED_LOSS_MATCH_ID),
-    ).fetchone()
-    adi_avg = adi_row["average_power"]
-    jiv_avg = jiv_row["average_power"] if jiv_row is not None else None
-    both_win = (
-        adi_avg is not None
-        and jiv_avg is not None
-        and float(adi_avg) > float(jiv_avg)
-    )
-
+    changed = False
     with _LOCK:
-        _CONN.execute(
-            """
-            UPDATE match_history
-            SET outcome = 'win', both_win = ?
-            WHERE user_id = ? AND match_id = ?
-            """,
-            (1 if both_win else 0, ADITYA_ID, FLIPPED_LOSS_MATCH_ID),
-        )
-        adi_user = _CONN.execute("SELECT * FROM users WHERE id = ?", (ADITYA_ID,)).fetchone()
-        if adi_user is not None and int(adi_user["losses"]) > 0:
-            _CONN.execute(
-                """
-                UPDATE users SET
-                    wins = wins + 1,
-                    losses = losses - 1,
-                    both_wins = both_wins + ?
-                WHERE id = ?
-                """,
-                (1 if both_win else 0, ADITYA_ID),
+        for adi_row in pending:
+            match_id = str(adi_row["match_id"])
+            jiv_row = _CONN.execute(
+                "SELECT * FROM match_history WHERE user_id = ? AND match_id = ?",
+                (JIVANSHU_KUMAR_ID, match_id),
+            ).fetchone()
+            adi_avg = adi_row["average_power"]
+            jiv_avg = jiv_row["average_power"] if jiv_row is not None else None
+            both_win = (
+                adi_avg is not None
+                and jiv_avg is not None
+                and float(adi_avg) > float(jiv_avg)
             )
-        if jiv_row is not None and str(jiv_row["outcome"]) == "win":
             _CONN.execute(
                 """
                 UPDATE match_history
-                SET outcome = 'loss', both_win = 0
+                SET outcome = 'win', both_win = ?
                 WHERE user_id = ? AND match_id = ?
                 """,
-                (JIVANSHU_KUMAR_ID, FLIPPED_LOSS_MATCH_ID),
+                (1 if both_win else 0, ADITYA_ID, match_id),
             )
-            jiv_user = _CONN.execute("SELECT * FROM users WHERE id = ?", (JIVANSHU_KUMAR_ID,)).fetchone()
-            if jiv_user is not None and int(jiv_user["wins"]) > 0:
-                rival_both = 1 if int(jiv_row["both_win"] or 0) else 0
+            adi_user = _CONN.execute("SELECT * FROM users WHERE id = ?", (ADITYA_ID,)).fetchone()
+            if adi_user is not None and int(adi_user["losses"]) > 0:
                 _CONN.execute(
                     """
                     UPDATE users SET
-                        wins = wins - 1,
-                        losses = losses + 1,
-                        both_wins = CASE WHEN both_wins >= ? THEN both_wins - ? ELSE both_wins END
+                        wins = wins + 1,
+                        losses = losses - 1,
+                        both_wins = both_wins + ?
                     WHERE id = ?
                     """,
-                    (rival_both, rival_both, JIVANSHU_KUMAR_ID),
+                    (1 if both_win else 0, ADITYA_ID),
                 )
-        _CONN.commit()
-    return True
+            if jiv_row is not None and str(jiv_row["outcome"]) == "win":
+                _CONN.execute(
+                    """
+                    UPDATE match_history
+                    SET outcome = 'loss', both_win = 0
+                    WHERE user_id = ? AND match_id = ?
+                    """,
+                    (JIVANSHU_KUMAR_ID, match_id),
+                )
+                jiv_user = _CONN.execute(
+                    "SELECT * FROM users WHERE id = ?",
+                    (JIVANSHU_KUMAR_ID,),
+                ).fetchone()
+                if jiv_user is not None and int(jiv_user["wins"]) > 0:
+                    rival_both = 1 if int(jiv_row["both_win"] or 0) else 0
+                    _CONN.execute(
+                        """
+                        UPDATE users SET
+                            wins = wins - 1,
+                            losses = losses + 1,
+                            both_wins = CASE WHEN both_wins >= ? THEN both_wins - ? ELSE both_wins END
+                        WHERE id = ?
+                        """,
+                        (rival_both, rival_both, JIVANSHU_KUMAR_ID),
+                    )
+            changed = True
+        if changed:
+            _CONN.commit()
+    return changed
 
 
 def apply_restore_seed() -> bool:

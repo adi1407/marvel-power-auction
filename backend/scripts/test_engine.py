@@ -476,12 +476,12 @@ def main() -> None:
     restored_kumar = get_user("109674883314103324639")
     restored_yuvraj = get_user("105173996461970908214")
     restored_crowd = get_user("104086855122577467034")
-    assert restored_adi is not None and restored_adi["wins"] == 21 and restored_adi["matches"] == 22
-    assert restored_adi["losses"] == 1
+    assert restored_adi is not None and restored_adi["wins"] == 22 and restored_adi["matches"] == 22
+    assert restored_adi["losses"] == 0
     assert restored_adi["power_sum"] == 1460.8
     assert restored_adi["both_wins"] == 15
-    assert restored_kumar is not None and restored_kumar["wins"] == 14 and restored_kumar["matches"] == 35
-    assert restored_kumar["losses"] == 21 and restored_kumar["both_wins"] == 13
+    assert restored_kumar is not None and restored_kumar["wins"] == 13 and restored_kumar["matches"] == 35
+    assert restored_kumar["losses"] == 22 and restored_kumar["both_wins"] == 12
     assert restored_crowd is not None and restored_crowd["wins"] == 13 and restored_crowd["matches"] == 27
     assert restored_yuvraj is not None and restored_yuvraj["wins"] == 3 and restored_yuvraj["matches"] == 10
     assert restored_jiv is not None and restored_jiv["losses"] == 5 and restored_jiv["matches"] == 5
@@ -516,6 +516,14 @@ def main() -> None:
         "UPDATE match_history SET outcome = 'win', both_win = 0 WHERE user_id = ? AND match_id = ?",
         (kumar_id, "5BC9XL:5BC9XL"),
     )
+    conn.execute(
+        "UPDATE match_history SET outcome = 'loss', both_win = 0 WHERE user_id = ? AND match_id = ?",
+        (adi_id, "K3BC2C:K3BC2C"),
+    )
+    conn.execute(
+        "UPDATE match_history SET outcome = 'win', both_win = 1 WHERE user_id = ? AND match_id = ?",
+        (kumar_id, "K3BC2C:K3BC2C"),
+    )
     conn.commit()
     crowd_before = dict(get_user(crowd_id) or {})
     for index in range(9):
@@ -525,21 +533,21 @@ def main() -> None:
     flipped_adi = get_user(adi_id)
     flipped_kumar = get_user(kumar_id)
     crowd_after = get_user(crowd_id)
-    assert flipped_adi is not None and flipped_adi["wins"] == 21 and flipped_adi["losses"] == 1
+    assert flipped_adi is not None and flipped_adi["wins"] == 22 and flipped_adi["losses"] == 0
     assert flipped_adi["both_wins"] == 15 and flipped_adi["matches"] == 22
     assert flipped_adi["power_sum"] == 1460.8
-    assert flipped_kumar is not None and flipped_kumar["wins"] == 14 and flipped_kumar["losses"] == 21
-    assert flipped_kumar["both_wins"] == 13 and flipped_kumar["matches"] == 35
+    assert flipped_kumar is not None and flipped_kumar["wins"] == 13 and flipped_kumar["losses"] == 22
+    assert flipped_kumar["both_wins"] == 12 and flipped_kumar["matches"] == 35
     assert crowd_after is not None and crowd_after["wins"] == crowd_before["wins"]
     assert crowd_after["id"] == crowd_id
     adi_history = history_for(adi_id)
     assert len(adi_history) == 10
     assert adi_history[0]["match_id"] == "OLD8:OLD8"
     flipped_row = next(row for row in adi_history if row["match_id"] == "5BC9XL:5BC9XL")
-    kept_loss = next(row for row in history_for(adi_id, limit=20) if row["match_id"] == "K3BC2C:K3BC2C")
+    earlier_row = next(row for row in history_for(adi_id, limit=20) if row["match_id"] == "K3BC2C:K3BC2C")
     assert flipped_row["outcome"] == "win" and int(flipped_row["both_win"]) == 1
     assert flipped_row["opponent_average_power"] == 68.0
-    assert kept_loss["outcome"] == "loss"
+    assert earlier_row["outcome"] == "win" and int(earlier_row["both_win"]) == 0
     persist_hall()
     os.environ.pop("HALL_RESTORE", None)
 
