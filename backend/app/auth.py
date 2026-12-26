@@ -173,6 +173,7 @@ def ranked_users() -> list[dict[str, Any]]:
                 "outcome": row["outcome"],
                 "bothWin": bool(row["both_win"]),
                 "averagePower": row["average_power"],
+                "opponentAveragePower": row["opponent_average_power"],
                 "mode": row["mode"],
                 "ranked": bool(row["ranked"]),
                 "playedAt": row["created_at"],

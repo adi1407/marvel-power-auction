@@ -35,7 +35,8 @@ def connect() -> sqlite3.Connection:
         _hydrate()
         restored = apply_restore_seed()
         repaired = repair_restored_power()
-        if restored or repaired:
+        flipped = repair_latest_loss()
+        if restored or repaired or flipped:
             persist_hall()
     return _CONN
 
@@ -356,6 +357,8 @@ def persist_hall() -> None:
 
 
 ADITYA_ID = "104175541125715010585"
+JIVANSHU_KUMAR_ID = "109674883314103324639"
+FLIPPED_LOSS_MATCH_ID = "5BC9XL:5BC9XL"
 RESTORED_ZERO_POWER_MATCHES = 5
 MAX_ROSTER_AVERAGE = 100.0
 
@@ -396,6 +399,78 @@ def repair_restored_power() -> bool:
 
     _CONN.execute("UPDATE users SET power_sum = ? WHERE id = ?", (power_sum, ADITYA_ID))
     _CONN.commit()
+    return True
+
+
+def repair_latest_loss() -> bool:
+    if _CONN is None:
+        return False
+    adi_row = _CONN.execute(
+        "SELECT * FROM match_history WHERE user_id = ? AND match_id = ?",
+        (ADITYA_ID, FLIPPED_LOSS_MATCH_ID),
+    ).fetchone()
+    if adi_row is None or str(adi_row["outcome"]) != "loss":
+        return False
+    opponent = str(adi_row["opponent"] or "")
+    if "jivanshu" not in opponent.lower():
+        return False
+
+    jiv_row = _CONN.execute(
+        "SELECT * FROM match_history WHERE user_id = ? AND match_id = ?",
+        (JIVANSHU_KUMAR_ID, FLIPPED_LOSS_MATCH_ID),
+    ).fetchone()
+    adi_avg = adi_row["average_power"]
+    jiv_avg = jiv_row["average_power"] if jiv_row is not None else None
+    both_win = (
+        adi_avg is not None
+        and jiv_avg is not None
+        and float(adi_avg) > float(jiv_avg)
+    )
+
+    with _LOCK:
+        _CONN.execute(
+            """
+            UPDATE match_history
+            SET outcome = 'win', both_win = ?
+            WHERE user_id = ? AND match_id = ?
+            """,
+            (1 if both_win else 0, ADITYA_ID, FLIPPED_LOSS_MATCH_ID),
+        )
+        adi_user = _CONN.execute("SELECT * FROM users WHERE id = ?", (ADITYA_ID,)).fetchone()
+        if adi_user is not None and int(adi_user["losses"]) > 0:
+            _CONN.execute(
+                """
+                UPDATE users SET
+                    wins = wins + 1,
+                    losses = losses - 1,
+                    both_wins = both_wins + ?
+                WHERE id = ?
+                """,
+                (1 if both_win else 0, ADITYA_ID),
+            )
+        if jiv_row is not None and str(jiv_row["outcome"]) == "win":
+            _CONN.execute(
+                """
+                UPDATE match_history
+                SET outcome = 'loss', both_win = 0
+                WHERE user_id = ? AND match_id = ?
+                """,
+                (JIVANSHU_KUMAR_ID, FLIPPED_LOSS_MATCH_ID),
+            )
+            jiv_user = _CONN.execute("SELECT * FROM users WHERE id = ?", (JIVANSHU_KUMAR_ID,)).fetchone()
+            if jiv_user is not None and int(jiv_user["wins"]) > 0:
+                rival_both = 1 if int(jiv_row["both_win"] or 0) else 0
+                _CONN.execute(
+                    """
+                    UPDATE users SET
+                        wins = wins - 1,
+                        losses = losses + 1,
+                        both_wins = CASE WHEN both_wins >= ? THEN both_wins - ? ELSE both_wins END
+                    WHERE id = ?
+                    """,
+                    (rival_both, rival_both, JIVANSHU_KUMAR_ID),
+                )
+        _CONN.commit()
     return True
 
 
@@ -649,13 +724,24 @@ def record_history(
     persist_hall()
 
 
-def history_for(user_id: str, limit: int = 8) -> list[dict[str, Any]]:
+def history_for(user_id: str, limit: int = 10) -> list[dict[str, Any]]:
     rows = connect().execute(
         """
-        SELECT match_id, opponent, outcome, both_win, average_power, mode, ranked, created_at
-        FROM match_history
-        WHERE user_id = ?
-        ORDER BY id DESC
+        SELECT
+            h.match_id,
+            h.opponent,
+            h.outcome,
+            h.both_win,
+            h.average_power,
+            h.mode,
+            h.ranked,
+            h.created_at,
+            opp.average_power AS opponent_average_power
+        FROM match_history h
+        LEFT JOIN match_history opp
+            ON opp.match_id = h.match_id AND opp.user_id != h.user_id
+        WHERE h.user_id = ?
+        ORDER BY h.id DESC
         LIMIT ?
         """,
         (user_id, limit),

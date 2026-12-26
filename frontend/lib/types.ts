@@ -179,6 +179,7 @@ export type MatchHistoryItem = {
   outcome: string;
   bothWin: boolean;
   averagePower: number | null;
+  opponentAveragePower?: number | null;
   mode: string;
   ranked: boolean;
   playedAt: string;

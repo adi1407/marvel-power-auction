@@ -246,6 +246,7 @@ class MatchHistoryItem(BaseModel):
     outcome: str
     bothWin: bool = False
     averagePower: float | None = None
+    opponentAveragePower: float | None = None
     mode: str
     ranked: bool = True
     playedAt: str

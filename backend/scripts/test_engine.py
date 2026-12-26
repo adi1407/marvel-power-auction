@@ -487,6 +487,49 @@ def main() -> None:
     claimed = upsert_google_user("jiv-sub", "jiv@example.com", "Jivanshu", None)
     assert claimed["losses"] == 5
     assert get_user("restored-jivanshu") is None
+
+    from app.store import history_for, record_history, repair_latest_loss
+
+    adi_id = "104175541125715010585"
+    kumar_id = "109674883314103324639"
+    crowd_id = "104086855122577467034"
+    conn = connect()
+    conn.execute(
+        "UPDATE users SET matches = 22, wins = 20, losses = 2, both_wins = 14, power_sum = 1460.8 WHERE id = ?",
+        (adi_id,),
+    )
+    conn.execute(
+        "UPDATE users SET matches = 35, wins = 15, losses = 20, both_wins = 13, power_sum = 1855 WHERE id = ?",
+        (kumar_id,),
+    )
+    conn.commit()
+    crowd_before = dict(get_user(crowd_id) or {})
+    record_history(adi_id, "K3BC2C:K3BC2C", "Jivanshu Kumar", "loss", False, 65.6, "online", True)
+    record_history(kumar_id, "K3BC2C:K3BC2C", "Aditya Choudhary", "win", True, 65.8, "online", True)
+    record_history(adi_id, "5BC9XL:5BC9XL", "Jivanshu Kumar", "loss", False, 76.2, "online", True)
+    record_history(kumar_id, "5BC9XL:5BC9XL", "Aditya Choudhary", "win", False, 68.0, "online", True)
+    for index in range(9):
+        record_history(adi_id, f"OLD{index}:OLD{index}", "Rival", "win", False, 60 + index, "online", True)
+    assert repair_latest_loss()
+    assert not repair_latest_loss()
+    flipped_adi = get_user(adi_id)
+    flipped_kumar = get_user(kumar_id)
+    crowd_after = get_user(crowd_id)
+    assert flipped_adi is not None and flipped_adi["wins"] == 21 and flipped_adi["losses"] == 1
+    assert flipped_adi["both_wins"] == 15 and flipped_adi["matches"] == 22
+    assert flipped_adi["power_sum"] == 1460.8
+    assert flipped_kumar is not None and flipped_kumar["wins"] == 14 and flipped_kumar["losses"] == 21
+    assert flipped_kumar["both_wins"] == 13 and flipped_kumar["matches"] == 35
+    assert crowd_after is not None and crowd_after["wins"] == crowd_before["wins"]
+    assert crowd_after["id"] == crowd_id
+    adi_history = history_for(adi_id)
+    assert len(adi_history) == 10
+    assert adi_history[0]["match_id"] == "OLD8:OLD8"
+    flipped_row = next(row for row in adi_history if row["match_id"] == "5BC9XL:5BC9XL")
+    kept_loss = next(row for row in history_for(adi_id, limit=20) if row["match_id"] == "K3BC2C:K3BC2C")
+    assert flipped_row["outcome"] == "win" and int(flipped_row["both_win"]) == 1
+    assert flipped_row["opponent_average_power"] == 68.0
+    assert kept_loss["outcome"] == "loss"
     persist_hall()
     os.environ.pop("HALL_RESTORE", None)
 

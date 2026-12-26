@@ -793,6 +793,10 @@ body::before {
   color: #ff7a73;
 }
 
+.history-outcome.is-draw {
+  color: #d8cbb6;
+}
+
 .rank-table {
   width: 100%;
   border-collapse: collapse;

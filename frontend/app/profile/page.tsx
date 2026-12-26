@@ -167,18 +167,20 @@ function ProfileBody() {
       </section>
 
       <section className="panel mt-6 rounded-3xl p-6">
-        <h2 className="display text-4xl text-white">Recent battles</h2>
+        <h2 className="display text-4xl text-white">Last 10 battles</h2>
+        <p className="mt-2 text-sm text-[#b7aa96]">Recorded results, newest first. Older hall totals stay on the rank card.</p>
         <div className="gold-line my-4" />
         {user.recentMatches?.length ? (
           <ul className="space-y-3">
-            {user.recentMatches.map((row, index) => (
+            {user.recentMatches.slice(0, 10).map((row, index) => (
               <li key={`${row.matchId}-${row.playedAt}-${index}`} className="history-row">
                 <span className={`history-outcome is-${row.outcome}`}>{row.outcome}</span>
                 <span className="min-w-0 flex-1 truncate text-white">vs {row.opponent}</span>
                 <span className="text-sm text-[#b7aa96]">
-                  {row.averagePower ?? "—"} avg · {row.mode}
+                  {row.averagePower ?? "—"} vs {row.opponentAveragePower ?? "—"} avg · {row.mode}
                   {row.bothWin ? " · both win" : ""}
-                  {row.ranked ? "" : " · unranked"}
+                  {row.ranked ? " · ranked" : " · unranked"}
+                  {row.playedAt ? ` · ${row.playedAt}` : ""}
                 </span>
               </li>
             ))}
