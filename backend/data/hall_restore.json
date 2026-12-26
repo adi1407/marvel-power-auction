@@ -5,12 +5,12 @@
       "email": "aditiya236choudhary@gmail.com",
       "name": "Aditya Choudhary",
       "picture": "https://lh3.googleusercontent.com/a/ACg8ocLQLHyPwgi3PlNih0l3O-RaeIH0hRfKk-lZ5YubUDYfQcz2ZxSJ=s96-c",
-      "matches": 17,
-      "wins": 17,
-      "losses": 0,
+      "matches": 22,
+      "wins": 21,
+      "losses": 1,
       "draws": 0,
-      "both_wins": 11,
-      "power_sum": 1072.7,
+      "both_wins": 15,
+      "power_sum": 1460.8,
       "username_set": 1
     },
     {
@@ -31,12 +31,12 @@
       "email": "jivanshu-kumar@hall.local",
       "name": "Jivanshu Kumar",
       "picture": "https://lh3.googleusercontent.com/a/ACg8ocK4m0Ly1_ZgmbcqpexWFWXqJfJ-4Sg9L5geE4VdqiA1YUoSwsOw=s96-c",
-      "matches": 30,
-      "wins": 13,
-      "losses": 17,
+      "matches": 35,
+      "wins": 14,
+      "losses": 21,
       "draws": 0,
-      "both_wins": 12,
-      "power_sum": 1557.0,
+      "both_wins": 13,
+      "power_sum": 1855.0,
       "username_set": 1
     },
     {
@@ -90,6 +90,125 @@
       "both_wins": 0,
       "power_sum": 0,
       "username_set": 1
+    }
+  ],
+  "recorded_matches": [
+    "K3BC2C:K3BC2C",
+    "YKJ7C2:YKJ7C2",
+    "BBS5D6:BBS5D6",
+    "BHRGJ7:BHRGJ7",
+    "5BC9XL:5BC9XL"
+  ],
+  "match_history": [
+    {
+      "user_id": "104175541125715010585",
+      "match_id": "K3BC2C:K3BC2C",
+      "opponent": "Jivanshu Kumar",
+      "outcome": "loss",
+      "both_win": 0,
+      "average_power": 65.6,
+      "mode": "online",
+      "ranked": 1,
+      "created_at": "2026-12-26 07:27:34"
+    },
+    {
+      "user_id": "109674883314103324639",
+      "match_id": "K3BC2C:K3BC2C",
+      "opponent": "Aditya Choudhary",
+      "outcome": "win",
+      "both_win": 1,
+      "average_power": 65.8,
+      "mode": "online",
+      "ranked": 1,
+      "created_at": "2026-12-26 07:27:34"
+    },
+    {
+      "user_id": "104175541125715010585",
+      "match_id": "YKJ7C2:YKJ7C2",
+      "opponent": "Jivanshu Kumar",
+      "outcome": "win",
+      "both_win": 1,
+      "average_power": 85.0,
+      "mode": "online",
+      "ranked": 1,
+      "created_at": "2026-12-26 07:32:25"
+    },
+    {
+      "user_id": "109674883314103324639",
+      "match_id": "YKJ7C2:YKJ7C2",
+      "opponent": "Aditya Choudhary",
+      "outcome": "loss",
+      "both_win": 0,
+      "average_power": 66.0,
+      "mode": "online",
+      "ranked": 1,
+      "created_at": "2026-12-26 07:32:25"
+    },
+    {
+      "user_id": "104175541125715010585",
+      "match_id": "BBS5D6:BBS5D6",
+      "opponent": "Jivanshu Kumar",
+      "outcome": "win",
+      "both_win": 1,
+      "average_power": 77.8,
+      "mode": "online",
+      "ranked": 1,
+      "created_at": "2026-12-26 07:36:51"
+    },
+    {
+      "user_id": "109674883314103324639",
+      "match_id": "BBS5D6:BBS5D6",
+      "opponent": "Aditya Choudhary",
+      "outcome": "loss",
+      "both_win": 0,
+      "average_power": 48.8,
+      "mode": "online",
+      "ranked": 1,
+      "created_at": "2026-12-26 07:36:51"
+    },
+    {
+      "user_id": "104175541125715010585",
+      "match_id": "BHRGJ7:BHRGJ7",
+      "opponent": "Jivanshu Kumar",
+      "outcome": "win",
+      "both_win": 1,
+      "average_power": 83.6,
+      "mode": "online",
+      "ranked": 1,
+      "created_at": "2026-12-26 07:41:18"
+    },
+    {
+      "user_id": "109674883314103324639",
+      "match_id": "BHRGJ7:BHRGJ7",
+      "opponent": "Aditya Choudhary",
+      "outcome": "loss",
+      "both_win": 0,
+      "average_power": 49.6,
+      "mode": "online",
+      "ranked": 1,
+      "created_at": "2026-12-26 07:41:18"
+    },
+    {
+      "user_id": "104175541125715010585",
+      "match_id": "5BC9XL:5BC9XL",
+      "opponent": "Jivanshu Kumar",
+      "outcome": "win",
+      "both_win": 1,
+      "average_power": 76.2,
+      "mode": "online",
+      "ranked": 1,
+      "created_at": "2026-12-26 07:45:13"
+    },
+    {
+      "user_id": "109674883314103324639",
+      "match_id": "5BC9XL:5BC9XL",
+      "opponent": "Aditya Choudhary",
+      "outcome": "loss",
+      "both_win": 0,
+      "average_power": 68.0,
+      "mode": "online",
+      "ranked": 1,
+      "created_at": "2026-12-26 07:45:13"
     }
   ]
 }

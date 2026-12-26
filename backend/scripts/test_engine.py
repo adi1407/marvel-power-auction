@@ -476,10 +476,12 @@ def main() -> None:
     restored_kumar = get_user("109674883314103324639")
     restored_yuvraj = get_user("105173996461970908214")
     restored_crowd = get_user("104086855122577467034")
-    assert restored_adi is not None and restored_adi["wins"] == 17 and restored_adi["matches"] == 17
-    assert restored_adi["power_sum"] == 1072.7
-    assert restored_adi["both_wins"] == 11
-    assert restored_kumar is not None and restored_kumar["wins"] == 13 and restored_kumar["matches"] == 30
+    assert restored_adi is not None and restored_adi["wins"] == 21 and restored_adi["matches"] == 22
+    assert restored_adi["losses"] == 1
+    assert restored_adi["power_sum"] == 1460.8
+    assert restored_adi["both_wins"] == 15
+    assert restored_kumar is not None and restored_kumar["wins"] == 14 and restored_kumar["matches"] == 35
+    assert restored_kumar["losses"] == 21 and restored_kumar["both_wins"] == 13
     assert restored_crowd is not None and restored_crowd["wins"] == 13 and restored_crowd["matches"] == 27
     assert restored_yuvraj is not None and restored_yuvraj["wins"] == 3 and restored_yuvraj["matches"] == 10
     assert restored_jiv is not None and restored_jiv["losses"] == 5 and restored_jiv["matches"] == 5
@@ -494,6 +496,10 @@ def main() -> None:
     kumar_id = "109674883314103324639"
     crowd_id = "104086855122577467034"
     conn = connect()
+    restored_history = history_for(adi_id)
+    assert len(restored_history) == 5
+    assert restored_history[0]["match_id"] == "5BC9XL:5BC9XL"
+    assert restored_history[0]["outcome"] == "win"
     conn.execute(
         "UPDATE users SET matches = 22, wins = 20, losses = 2, both_wins = 14, power_sum = 1460.8 WHERE id = ?",
         (adi_id,),
@@ -502,12 +508,16 @@ def main() -> None:
         "UPDATE users SET matches = 35, wins = 15, losses = 20, both_wins = 13, power_sum = 1855 WHERE id = ?",
         (kumar_id,),
     )
+    conn.execute(
+        "UPDATE match_history SET outcome = 'loss', both_win = 0 WHERE user_id = ? AND match_id = ?",
+        (adi_id, "5BC9XL:5BC9XL"),
+    )
+    conn.execute(
+        "UPDATE match_history SET outcome = 'win', both_win = 0 WHERE user_id = ? AND match_id = ?",
+        (kumar_id, "5BC9XL:5BC9XL"),
+    )
     conn.commit()
     crowd_before = dict(get_user(crowd_id) or {})
-    record_history(adi_id, "K3BC2C:K3BC2C", "Jivanshu Kumar", "loss", False, 65.6, "online", True)
-    record_history(kumar_id, "K3BC2C:K3BC2C", "Aditya Choudhary", "win", True, 65.8, "online", True)
-    record_history(adi_id, "5BC9XL:5BC9XL", "Jivanshu Kumar", "loss", False, 76.2, "online", True)
-    record_history(kumar_id, "5BC9XL:5BC9XL", "Aditya Choudhary", "win", False, 68.0, "online", True)
     for index in range(9):
         record_history(adi_id, f"OLD{index}:OLD{index}", "Rival", "win", False, 60 + index, "online", True)
     assert repair_latest_loss()

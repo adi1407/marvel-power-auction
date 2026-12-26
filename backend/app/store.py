@@ -530,6 +530,42 @@ def apply_restore_seed() -> bool:
                 ),
             )
         changed = True
+    for match_id in seed.get("recorded_matches") or []:
+        existing = _CONN.execute(
+            "SELECT 1 FROM recorded_matches WHERE match_id = ?",
+            (match_id,),
+        ).fetchone()
+        if existing is None:
+            _CONN.execute(
+                "INSERT OR IGNORE INTO recorded_matches (match_id) VALUES (?)",
+                (match_id,),
+            )
+            changed = True
+    for row in seed.get("match_history") or []:
+        existing = _CONN.execute(
+            "SELECT 1 FROM match_history WHERE user_id = ? AND match_id = ?",
+            (row["user_id"], row["match_id"]),
+        ).fetchone()
+        if existing is None:
+            _CONN.execute(
+                """
+                INSERT OR IGNORE INTO match_history (
+                    user_id, match_id, opponent, outcome, both_win, average_power, mode, ranked, created_at
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                (
+                    row["user_id"],
+                    row["match_id"],
+                    row["opponent"],
+                    row["outcome"],
+                    int(row.get("both_win") or 0),
+                    row.get("average_power"),
+                    row.get("mode") or "online",
+                    int(row.get("ranked") if row.get("ranked") is not None else 1),
+                    row.get("created_at"),
+                ),
+            )
+            changed = True
     if changed:
         _CONN.commit()
     return changed
